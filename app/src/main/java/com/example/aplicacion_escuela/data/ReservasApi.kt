@@ -7,6 +7,7 @@ import retrofit2.HttpException
 import java.io.IOException
 
 data class AccesoReserva(val token: String, val usuario: String, val rol: String)
+data class CambioClaveReserva(val actual: String, val nueva: String)
 data class CredencialesReserva(val usuario: String, val clave: String)
 data class HorarioReserva(val inicio: String, val termino: String)
 data class EspacioReserva(val id: Long, val nombre: String, val capacidad: Int)
@@ -35,6 +36,11 @@ data class DetalleReserva(
 data class DecisionReserva(val aceptada: Boolean, val justificacion: String?)
 
 interface SesionesReservaApi {
+    @POST("api/sesiones/registro")
+    suspend fun registrar(@Body datos: CredencialesReserva)
+
+    @POST("api/sesiones/actual/clave")
+    suspend fun cambiarClave(@Header("Authorization") token: String, @Body datos: CambioClaveReserva)
     @POST("api/sesiones")
     suspend fun iniciar(@Body datos: CredencialesReserva): AccesoReserva
 }

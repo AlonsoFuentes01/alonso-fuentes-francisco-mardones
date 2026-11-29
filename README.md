@@ -6,8 +6,8 @@ La aplicación centraliza el catálogo, los horarios ocupados y el estado de las
 
 ## Arquitectura
 
-- **Android** usa Kotlin, Jetpack Compose, Material 3 y Retrofit. Consume los dos servicios Spring Boot y consulta las condiciones actuales de Santiago en Open-Meteo para apoyar la planificación de actividades en el huerto.
-- **Usuarios** emite tokens de sesión y devuelve la identidad y el rol asociado. Las cuentas de demostración son `docente` e `inspector`. Sus claves se definen por variables de entorno. El token dura una hora y las sesiones se mantienen en memoria.
+- **Android** usa Kotlin, Jetpack Compose, Material 3 y Retrofit. Conserva las pestañas Registrarse e Iniciar sesión, la bienvenida y el menú de Gestión de perfil. Consume los dos servicios Spring Boot y consulta las condiciones actuales de Santiago en Open-Meteo para apoyar la planificación de actividades en el huerto.
+- **Usuarios** registra cuentas solicitantes con correos ficticios @escuela.cl, permite actualizar la contraseña y emite tokens con la identidad y el rol asociado. Las cuentas se almacenan en la tabla `cuentas_reservas` con contraseñas derivadas mediante PBKDF2. Las cuentas de demostración son `docente` e `inspector`. Sus claves se definen por variables de entorno. El token dura una hora y las sesiones se mantienen en memoria.
 - **Reservas** usa Spring Boot, Spring Security y Spring Data JPA. Consulta la sesión en el servicio de usuarios en cada operación de la API de reservas. El perfil solicitante ve sus propias solicitudes e Inspectoría ve todas. PostgreSQL almacena el catálogo y las reservas.
 
 | Repositorio | Responsabilidad |
@@ -27,6 +27,8 @@ El servicio exige al menos un día hábil de anticipación en la zona `America/S
 | Método y ruta | Uso |
 | --- | --- |
 | `POST /api/sesiones` | Recibe `usuario` y `clave`. Devuelve un token y el perfil |
+| `POST /api/sesiones/registro` | Registra una cuenta ficticia con perfil solicitante |
+| `POST /api/sesiones/actual/clave` | Cambia la contraseña después de validar la sesión y la contraseña actual |
 | `GET /api/sesiones/actual` | Devuelve la identidad asociada al token |
 | `GET /api/reservas/espacios` | Consulta catálogo y capacidades |
 | `GET /api/reservas/espacios/{id}/ocupados?fecha=AAAA-MM-DD` | Consulta intervalos ocupados del espacio |
@@ -54,9 +56,9 @@ En Android, ejecuta `gradlew.bat testDebugUnitTest assembleRelease`. El APK sin 
 | Comprobación | Resultado |
 | --- | --- |
 | Pruebas Android | 13 aprobadas |
-| Pruebas del servicio de usuarios | 6 aprobadas con JUnit y Mockito |
+| Pruebas del servicio de usuarios | 8 aprobadas con Gradle |
 | Pruebas del servicio de reservas | 23 aprobadas con Gradle |
-| Flujo local de microservicios | Verificados inicio de sesión, permisos, catálogo, horarios ocupados, creación, rechazo por superposición, rechazo justificado y aceptación |
+| Flujo local de microservicios | Verificados registro, cambio de contraseña, inicio de sesión, permisos, catálogo, horarios ocupados, creación, rechazo por superposición, rechazo justificado y aceptación |
 | PostgreSQL de prueba | La reserva aceptada seguía disponible después de reiniciar el servicio |
 | Open-Meteo | Validada una respuesta con temperatura y viento desde el equipo de desarrollo |
 | APK de evaluación | Compilación release validada con Lint y firma APK v3 comprobada con `apksigner` |

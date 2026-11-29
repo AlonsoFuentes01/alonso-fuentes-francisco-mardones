@@ -13,15 +13,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.example.aplicacion_escuela.data.AccesoReserva
+import com.example.aplicacion_escuela.data.SesionesReservaApi
 
 @Composable
-fun AuthScreen(onLoggedIn: () -> Unit) {
+fun AuthScreen(api: SesionesReservaApi, onLoggedIn: (AccesoReserva) -> Unit) {
     var selectedTab by remember { mutableIntStateOf(0) }
+    var registrado by remember { mutableStateOf("") }
     val tabs = listOf("Registrarse", "Iniciar sesión")
 
     Column(
@@ -49,9 +53,12 @@ fun AuthScreen(onLoggedIn: () -> Unit) {
         Spacer(Modifier.height(16.dp))
 
         if (selectedTab == 0) {
-            RegisterForm(onRegistered = { selectedTab = 1 })
+            RegisterForm(api) { correo ->
+                registrado = correo
+                selectedTab = 1
+            }
         } else {
-            LoginForm(onLoggedIn = onLoggedIn)
+            LoginForm(api, registrado, onLoggedIn)
         }
     }
 }

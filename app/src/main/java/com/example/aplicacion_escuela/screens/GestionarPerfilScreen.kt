@@ -21,6 +21,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import com.example.aplicacion_escuela.data.mensajeErrorReserva
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,7 +41,7 @@ private const val MIN_LARGO = 6
 
 @Composable
 fun GestionarPerfilScreen(
-    onChangePassword: (actual: String, nueva: String) -> Boolean,
+    onChangePassword: suspend (actual: String, nueva: String) -> Unit,
     onBack: () -> Unit
 ) {
     var actual by remember { mutableStateOf("") }
@@ -47,6 +52,9 @@ fun GestionarPerfilScreen(
     var nuevaError by remember { mutableStateOf<String?>(null) }
     var confirmarError by remember { mutableStateOf<String?>(null) }
     var exito by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
+    var ocupado by remember { mutableStateOf(false) }
 
     fun guardar() {
         exito = false
@@ -60,11 +68,23 @@ fun GestionarPerfilScreen(
 
         if (actualError != null || nuevaError != null || confirmarError != null) return
 
-        if (onChangePassword(actual, nueva)) {
-            actual = ""; nueva = ""; confirmar = ""
-            exito = true
-        } else {
-            actualError = "La contraseña actual es incorrecta"
+        ocupado = true
+        scope.launch {
+            try {
+                onChangePassword(actual, nueva)
+                actual = ""
+                nueva = ""
+                confirmar = ""
+                exito = true
+            } catch (cancelacion: CancellationException) {
+                throw cancelacion
+            } catch (fallo: Exception) {
+                actualError = if ((fallo as? HttpException)?.code() == 403) {
+                    "La contraseña actual es incorrecta"
+                } else mensajeErrorReserva(fallo)
+            } finally {
+                ocupado = false
+            }
         }
     }
 
@@ -113,6 +133,7 @@ fun GestionarPerfilScreen(
             Spacer(Modifier.height(8.dp))
 
             Button(
+                enabled = !ocupado,
                 onClick = { guardar() },
                 modifier = Modifier.fillMaxWidth()
             ) {
