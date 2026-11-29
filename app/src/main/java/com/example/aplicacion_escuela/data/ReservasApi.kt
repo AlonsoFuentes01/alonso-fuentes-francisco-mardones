@@ -36,8 +36,13 @@ data class DetalleReserva(
 data class DecisionReserva(val aceptada: Boolean, val justificacion: String?)
 
 interface SesionesReservaApi {
+    @Multipart
     @POST("api/sesiones/registro")
-    suspend fun registrar(@Body datos: CredencialesReserva)
+    suspend fun registrar(
+        @Part("usuario") usuario: okhttp3.RequestBody,
+        @Part("clave") clave: okhttp3.RequestBody,
+        @Part documento: okhttp3.MultipartBody.Part
+    )
 
     @POST("api/sesiones/actual/clave")
     suspend fun cambiarClave(@Header("Authorization") token: String, @Body datos: CambioClaveReserva)
