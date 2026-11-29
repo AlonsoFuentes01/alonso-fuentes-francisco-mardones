@@ -10,6 +10,8 @@ android {
     }
 
     defaultConfig {
+        resValue("string", "usuarios_url", providers.gradleProperty("mpazUsuariosUrl").getOrElse("http://10.0.2.2:8081/"))
+        resValue("string", "reservas_url", providers.gradleProperty("mpazReservasUrl").getOrElse("http://10.0.2.2:8080/"))
         applicationId = "com.example.aplicacion_escuela"
         minSdk = 33
         targetSdk = 37
@@ -33,6 +35,7 @@ android {
     }
     buildFeatures {
         compose = true
+        resValues = true
     }
 }
 

@@ -1,0 +1,66 @@
+# Reservas de espacios de la Escuela Escritora Marcela Paz
+
+Proyecto académico de Duoc UC para DSY1105, Desarrollo de Aplicaciones Móviles. El caso 005D describe una escuela de San Bernardo que coordina el uso de sus espacios por mensajes o solicitudes verbales. Sin un registro común, la disponibilidad es difícil de consultar y pueden producirse reservas superpuestas.
+
+La aplicación centraliza el catálogo, los horarios ocupados y el estado de las solicitudes. El personal autorizado puede reservar para un curso o grupo. Inspectoría puede revisar, aceptar o rechazar solicitudes y consultar el historial. El catálogo, las capacidades, las cuentas y las pruebas de esta entrega usan datos ficticios.
+
+## Arquitectura
+
+- **Android** usa Kotlin, Jetpack Compose, Material 3 y Retrofit. Consume los dos servicios Spring Boot y consulta las condiciones actuales de Santiago en Open-Meteo para apoyar la planificación de actividades en el huerto.
+- **Usuarios** emite tokens de sesión y devuelve la identidad y el rol asociado. Las cuentas de demostración son `docente` e `inspector`. Sus claves se definen por variables de entorno. El token dura una hora y las sesiones se mantienen en memoria.
+- **Reservas** usa Spring Boot, Spring Security y Spring Data JPA. Consulta la sesión en el servicio de usuarios en cada operación de la API de reservas. El perfil solicitante ve sus propias solicitudes e Inspectoría ve todas. PostgreSQL almacena el catálogo y las reservas.
+
+| Repositorio | Responsabilidad |
+| --- | --- |
+| [Android](https://github.com/AlonsoFuentes01/alonso-fuentes-francisco-mardones/tree/codex/reservas-eft) | Aplicación móvil y configuración de compilación |
+| [Usuarios](https://github.com/AlonsoFuentes01/mpaz-usuarios-service/tree/codex/reservas-eft) | Inicio de sesión y comprobación del perfil |
+| [Reservas](https://github.com/AlonsoFuentes01/mpaz-ticket-service/tree/codex/reservas-eft) | Catálogo, disponibilidad y resolución de reservas |
+
+## Datos y reglas de negocio
+
+La tabla `espacios_compartidos` contiene un identificador, nombre y capacidad. El catálogo inicial incluye dos laboratorios, biblioteca, sala sensorial, CIEMP, sala de reuniones y huerto. La tabla `reservas_espacios` guarda espacio, fecha, inicio, término, solicitante, actividad, grupo, cantidad de participantes, estado, justificación, inspector y marcas de tiempo.
+
+El servicio exige al menos un día hábil de anticipación en la zona `America/Santiago`. Para el MVP, los días hábiles son de lunes a viernes. La hora de término debe ser posterior a la de inicio y la cantidad de asistentes debe ser positiva y compatible con la capacidad. Las reservas pendientes y aceptadas ocupan el intervalo. Un rechazo libera el horario y requiere justificación. Los intervalos contiguos se permiten si el término de uno coincide con el inicio del otro. El backend bloquea la fila del espacio durante el alta para evitar que solicitudes simultáneas creen reservas superpuestas.
+
+## API REST
+
+| Método y ruta | Uso |
+| --- | --- |
+| `POST /api/sesiones` | Recibe `usuario` y `clave`. Devuelve un token y el perfil |
+| `GET /api/sesiones/actual` | Devuelve la identidad asociada al token |
+| `GET /api/reservas/espacios` | Consulta catálogo y capacidades |
+| `GET /api/reservas/espacios/{id}/ocupados?fecha=AAAA-MM-DD` | Consulta intervalos ocupados del espacio |
+| `GET /api/reservas` | Lista solicitudes visibles según el rol |
+| `POST /api/reservas` | Crea una solicitud pendiente como solicitante |
+| `POST /api/reservas/{id}/decision` | Acepta o rechaza una solicitud como inspector |
+
+Las operaciones autenticadas reciben el encabezado `Authorization: Bearer <token>`. El alta recibe `espacioId`, `fecha`, `inicio`, `termino`, `actividad`, `grupo` y `participantes`. La decisión recibe `aceptada` y `justificacion`. El servicio devuelve, entre otros, HTTP 400 para datos inválidos, 401 para sesión inválida, 403 para un perfil no autorizado y 409 para superposición o una solicitud ya resuelta.
+
+La consulta de clima utiliza `GET https://api.open-meteo.com/v1/forecast` con latitud, longitud y las variables `temperature_2m` y `wind_speed_10m`. Si la consulta falla, la app informa que el clima no está disponible y permite continuar.
+
+## Ejecutar la entrega
+
+1. Descarga la rama `codex/reservas-eft` de los tres repositorios. Usa las versiones de Gradle de sus wrappers. Los servicios usan una toolchain Java 21 y el proyecto móvil compila con Android SDK 37.
+2. En el servicio de usuarios establece `SERVER_PORT=8081`, `MPAZ_RESERVAS_DOCENTE_CLAVE` y `MPAZ_RESERVAS_INSPECTOR_CLAVE` con valores de demostración. Ejecuta `./gradlew bootRun` o `gradlew.bat bootRun` en Windows.
+3. En el servicio de reservas establece `PORT=8080`, `MPAZ_USUARIOS_URL=http://localhost:8081` y configura una base PostgreSQL de prueba con `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Para inicializar el esquema de demostración, establece `SPRING_JPA_HIBERNATE_DDL_AUTO=update`. Inicia el servicio con `bootRun`.
+4. Ejecuta Android desde Android Studio. La configuración predeterminada del emulador apunta a `http://10.0.2.2:8081/` y `http://10.0.2.2:8080/`. Para servicios accesibles por HTTPS, establece `-PmpazUsuariosUrl=…` y `-PmpazReservasUrl=…` al compilar.
+
+### Compilación y firma
+
+En Android, ejecuta `gradlew.bat testDebugUnitTest assembleRelease`. El APK sin firma queda normalmente en `app/build/outputs/apk/release/app-release-unsigned.apk`. Comprueba su alineación con `zipalign`, fírmalo con `apksigner sign` y verifica el resultado con `apksigner verify --verbose --print-certs`. Usa una clave de evaluación y proporciona las contraseñas fuera del repositorio. Instala el archivo firmado con `adb install <apk>` en un dispositivo compatible.
+
+## Resultados de esta entrega
+
+| Comprobación | Resultado |
+| --- | --- |
+| Pruebas Android | 13 aprobadas |
+| Pruebas del servicio de usuarios | 6 aprobadas con JUnit y Mockito |
+| Pruebas del servicio de reservas | 23 aprobadas con Gradle |
+| Flujo local de microservicios | Verificados inicio de sesión, permisos, catálogo, horarios ocupados, creación, rechazo por superposición, rechazo justificado y aceptación |
+| PostgreSQL de prueba | La reserva aceptada seguía disponible después de reiniciar el servicio |
+| Open-Meteo | Validada una respuesta con temperatura y viento desde el equipo de desarrollo |
+| APK de evaluación | Compilación release validada con Lint y firma APK v3 comprobada con `apksigner` |
+
+## Alcance pendiente
+
+La demostración cubre catálogo, disponibilidad básica, solicitud, revisión y trazabilidad. El caso completo contempla además administración de espacios, bloqueos, calendario general, feriados, cancelaciones, finalización y notificaciones internas. Las ramas de esta entrega quedan disponibles para la revisión del equipo antes de desplegar una nueva versión en Render.
