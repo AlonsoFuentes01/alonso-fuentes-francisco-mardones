@@ -4,6 +4,11 @@ Proyecto académico de Duoc UC para DSY1105, Desarrollo de Aplicaciones Móviles
 
 La aplicación centraliza el catálogo, los horarios ocupados y el estado de las solicitudes. El personal autorizado puede reservar para un curso o grupo. Inspectoría puede revisar, aceptar o rechazar solicitudes y consultar el historial. El catálogo, las capacidades, las cuentas y las pruebas de esta entrega usan datos ficticios.
 
+## Integrantes
+
+- Alonso Fuentes
+- Francisco Mardones
+
 ## Arquitectura
 
 - **Android** usa Kotlin, Jetpack Compose, Material 3 y Retrofit. Conserva las pestañas Registrarse e Iniciar sesión, la bienvenida y el menú de Gestión de perfil. Consume los dos servicios Spring Boot y consulta las condiciones actuales de Santiago en Open-Meteo para apoyar la planificación de actividades en el huerto.
@@ -12,7 +17,7 @@ La aplicación centraliza el catálogo, los horarios ocupados y el estado de las
 
 | Repositorio | Responsabilidad |
 | --- | --- |
-| [Android](https://github.com/AlonsoFuentes01/alonso-fuentes-francisco-mardones/tree/codex/reservas-eft) | Aplicación móvil y configuración de compilación |
+| [Android](https://github.com/AlonsoFuentes01/alonso-fuentes-francisco-mardones/tree/main) | Aplicación móvil y configuración de compilación |
 | [Usuarios](https://github.com/AlonsoFuentes01/mpaz-usuarios-service/tree/codex/reservas-eft) | Inicio de sesión y comprobación del perfil |
 | [Reservas](https://github.com/AlonsoFuentes01/mpaz-ticket-service/tree/codex/reservas-eft) | Catálogo, disponibilidad y resolución de reservas |
 
@@ -44,18 +49,31 @@ La consulta de clima utiliza `GET https://api.open-meteo.com/v1/forecast` con la
 
 ## Ejecutar la entrega
 
-1. Descarga la rama `codex/reservas-eft` de los tres repositorios. Usa las versiones de Gradle de sus wrappers. Los servicios usan una toolchain Java 21 y el proyecto móvil compila con Android SDK 37.
+1. Descarga la app Android desde `main` y los dos microservicios desde `codex/reservas-eft`. Usa las versiones de Gradle de sus wrappers. Los servicios usan una toolchain Java 21 y el proyecto móvil compila con Android SDK 37.
 2. En el servicio de usuarios establece `SERVER_PORT=8081`, `MPAZ_RESERVAS_DOCENTE_CLAVE` y `MPAZ_RESERVAS_INSPECTOR_CLAVE` con valores de demostración. Ejecuta `./gradlew bootRun` o `gradlew.bat bootRun` en Windows.
 3. En el servicio de reservas establece `PORT=8080`, `MPAZ_USUARIOS_URL=http://localhost:8081` y configura una base PostgreSQL de prueba con `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Para inicializar el esquema de demostración, establece `SPRING_JPA_HIBERNATE_DDL_AUTO=update`. Inicia el servicio con `bootRun`.
 4. Ejecuta Android desde Android Studio. La configuración predeterminada del emulador apunta a `http://10.0.2.2:8081/` y `http://10.0.2.2:8080/`. Para servicios accesibles por HTTPS, establece `-PmpazUsuariosUrl=…` y `-PmpazReservasUrl=…` al compilar.
 
-### Usar Render para una demostración remota
+### APK firmado para Render
 
-El APK local conecta al emulador mediante `10.0.2.2`. Para una demostración fuera del equipo de desarrollo, despliega una revisión compatible de ambos servicios, configura `MPAZ_USUARIOS_URL` en reservas con la URL HTTPS de usuarios y compila Android con las dos propiedades `mpazUsuariosUrl` y `mpazReservasUrl` apuntando a los servicios publicados. Revisa en Render la rama y el commit de cada despliegue. El despliegue anterior de tickets puede coexistir con una instancia de prueba de reservas.
+Descarga [MPAZ-reservas-render-release.apk](https://github.com/AlonsoFuentes01/alonso-fuentes-francisco-mardones/releases/download/entrega-parcial-4/MPAZ-reservas-render-release.apk) e instálalo en un dispositivo Android compatible. El APK se conecta a los servicios públicos y se comprobó en el emulador.
+
+| Servicio | URL |
+| --- | --- |
+| Usuarios | `https://mpaz-usuarios-service-x1mo.onrender.com/` |
+| Reservas | `https://mpaz-ticket-service.onrender.com/` |
 
 ### Compilación y firma
 
-En Android, ejecuta `gradlew.bat testDebugUnitTest assembleRelease`. El APK sin firma queda normalmente en `app/build/outputs/apk/release/app-release-unsigned.apk`. Comprueba su alineación con `zipalign`, fírmalo con `apksigner sign` y verifica el resultado con `apksigner verify --verbose --print-certs`. Usa una clave de evaluación y proporciona las contraseñas fuera del repositorio. Instala el archivo firmado con `adb install <apk>` en un dispositivo compatible.
+Para compilar la variante release con los servicios desplegados, ejecuta en Windows:
+
+```powershell
+.\gradlew.bat testDebugUnitTest assembleRelease "-PmpazUsuariosUrl=https://mpaz-usuarios-service-x1mo.onrender.com/" "-PmpazReservasUrl=https://mpaz-ticket-service.onrender.com/"
+```
+
+Gradle genera `app/build/outputs/apk/release/app-release-unsigned.apk`. La firma del APK de entrega se aplicó con `apksigner sign` y se comprobó con `apksigner verify --verbose --print-certs`. El almacén `mpaz-evaluacion.jks` contiene la misma clave de evaluación que se usó para la firma. La captura muestra que la huella del certificado del APK coincide con la del JKS.
+
+![Captura de la verificación de firma del APK y de la coincidencia con el certificado del JKS](docs/evidencia-firma-mpaz.jpg)
 
 ## Resultados de esta entrega
 
@@ -66,9 +84,9 @@ En Android, ejecuta `gradlew.bat testDebugUnitTest assembleRelease`. El APK sin 
 | Pruebas del servicio de reservas | 23 aprobadas con Gradle |
 | Flujo local de microservicios | Verificados registro con adjunto obligatorio, rechazo de formatos inválidos, cambio de contraseña, inicio de sesión, permisos, catálogo, horarios ocupados, creación, rechazo por superposición, rechazo justificado y aceptación |
 | PostgreSQL de prueba | La reserva aceptada seguía disponible después de reiniciar el servicio |
-| Open-Meteo | Validada una respuesta con temperatura y viento desde el equipo de desarrollo |
+| Open-Meteo | Temperatura y viento visibles en la pantalla de solicitud del APK instalado |
 | APK de evaluación | Compilación release validada con Lint y firma APK v3 comprobada con `apksigner` |
 
 ## Alcance pendiente
 
-La demostración cubre catálogo, disponibilidad básica, solicitud, revisión y trazabilidad. El caso completo contempla además administración de espacios, bloqueos, calendario general, feriados, cancelaciones, finalización y notificaciones internas. Las ramas de esta entrega quedan disponibles para la revisión del equipo antes de desplegar una nueva versión en Render.
+La demostración cubre catálogo, disponibilidad básica, solicitud, revisión y trazabilidad. El caso completo contempla además administración de espacios, bloqueos, calendario general, feriados, cancelaciones, finalización y notificaciones internas. La entrega usa los microservicios desplegados en Render y la app Android disponible en este repositorio.
