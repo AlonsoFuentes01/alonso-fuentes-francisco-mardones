@@ -6,25 +6,12 @@ import androidx.compose.runtime.Composable
 fun DocenteHomeScreen(
     name: String,
     onLogout: () -> Unit,
-    onBuscarEspacio: () -> Unit = {},
-    onMisSolicitudes: () -> Unit = {},
-    onEspaciosReservados: () -> Unit = {},
-    onCuentaDocente: () -> Unit = {},
-    onGestionarPerfil: () -> Unit = {},
-    onNuevoTicket: () -> Unit = {},
-    onConsultarTicket: () -> Unit = {}
+    onGestionarPerfil: () -> Unit,
+    onAbrirVista: (VistaReservas) -> Unit
 ) {
-    HomeShell(
-        name = name,
-        cuentaLabel = "Cuenta Docente",
-        onCuenta = onCuentaDocente,
-        onGestionarPerfil = onGestionarPerfil,
-        onLogout = onLogout
-    ) {
-        HomeButton("Nuevo ticket", onNuevoTicket)
-        HomeButton("Consultar ticket", onConsultarTicket)
-        HomeButton("Buscar Espacio", onBuscarEspacio)
-        HomeButton("Mis Solicitudes", onMisSolicitudes)
-        HomeButton("Espacios Reservados", onEspaciosReservados)
+    HomeShell(name, "Cuenta Docente", onGestionarPerfil, onGestionarPerfil, onLogout) {
+        VistaReservas.entries.filterNot { it.inspector }.forEach { vista ->
+            HomeButton(vista.titulo) { onAbrirVista(vista) }
+        }
     }
 }

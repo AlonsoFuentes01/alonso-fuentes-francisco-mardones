@@ -8,12 +8,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
 import com.example.aplicacion_escuela.navigation.AppNavigation
-import com.example.aplicacion_escuela.screens.AuthScreen
 import com.example.aplicacion_escuela.ui.theme.AplicacionEscuelaTheme
 
 class MainActivity : ComponentActivity() {

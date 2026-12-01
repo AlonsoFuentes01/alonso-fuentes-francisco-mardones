@@ -1,68 +1,54 @@
 package com.example.aplicacion_escuela.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.aplicacion_escuela.viewmodel.LoginViewModel
+import com.example.aplicacion_escuela.data.*
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 @Composable
-fun LoginForm(
-    onLoggedIn: () -> Unit,
-    vm: LoginViewModel = viewModel()
-) {
+fun LoginForm(api: SesionesReservaApi, usuarioInicial: String, onLoggedIn: (AccesoReserva) -> Unit) {
+    val scope = rememberCoroutineScope()
+    var usuario by remember(usuarioInicial) { mutableStateOf(usuarioInicial) }
+    var clave by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf<String?>(null) }
+    var ocupado by remember { mutableStateOf(false) }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-
+        CampoReserva("Correo institucional o usuario", usuario) { usuario = it }
         OutlinedTextField(
-            value = vm.email,
-            onValueChange = { vm.email = it },
-            label = { Text("Correo institucional") },
-            isError = vm.emailError != null,
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        LoginErrorText(vm.emailError)
-
-        OutlinedTextField(
-            value = vm.password,
-            onValueChange = { vm.password = it },
+            value = clave,
+            onValueChange = { clave = it },
             label = { Text("Contraseña") },
             visualTransformation = PasswordVisualTransformation(),
-            isError = vm.passwordError != null,
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
-        LoginErrorText(vm.passwordError)
-
-        LoginErrorText(vm.loginError)
-
+        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
+            enabled = !ocupado && usuario.isNotBlank() && clave.isNotBlank(),
             onClick = {
-                if (vm.login()) onLoggedIn()
+                ocupado = true
+                error = null
+                scope.launch {
+                    try {
+                        onLoggedIn(api.iniciar(CredencialesReserva(usuario.trim(), clave)))
+                    } catch (cancelacion: CancellationException) {
+                        throw cancelacion
+                    } catch (fallo: Exception) {
+                        error = mensajeErrorReserva(fallo)
+                    } finally {
+                        ocupado = false
+                    }
+                }
             },
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Iniciar sesión")
-        }
-    }
-}
-
-@Composable
-private fun LoginErrorText(error: String?) {
-    AnimatedVisibility(visible = error != null) {
-        Text(
-            text = error ?: "",
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall
-        )
+        ) { Text("Iniciar sesión") }
     }
 }

@@ -27,8 +27,8 @@ fun HomeScreen(email: String, onContinue: () -> Unit) {
                     modifier = Modifier.fillMaxWidth().padding(24.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("MPAZ Ticket", style = MaterialTheme.typography.headlineLarge)
-                    Text("Reportes de mantención de la escuela", style = MaterialTheme.typography.titleMedium)
+                    Text("Reservas MPAZ", style = MaterialTheme.typography.headlineLarge)
+                    Text("Escuela Escritora Marcela Paz", style = MaterialTheme.typography.titleMedium)
                     Text(email, style = MaterialTheme.typography.bodyMedium)
                 }
             }
