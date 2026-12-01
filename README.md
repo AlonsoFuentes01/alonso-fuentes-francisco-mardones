@@ -71,9 +71,9 @@ Para compilar la variante release con los servicios desplegados, ejecuta en Wind
 .\gradlew.bat testDebugUnitTest assembleRelease "-PmpazUsuariosUrl=https://mpaz-usuarios-service-x1mo.onrender.com/" "-PmpazReservasUrl=https://mpaz-ticket-service.onrender.com/"
 ```
 
-Gradle genera `app/build/outputs/apk/release/app-release-unsigned.apk`. La firma del APK de entrega se aplicó con `apksigner sign` y se comprobó con `apksigner verify --verbose --print-certs`. El almacén `mpaz-evaluacion.jks` contiene la misma clave de evaluación que se usó para la firma. La captura muestra que la huella del certificado del APK coincide con la del JKS.
+Gradle genera `app/build/outputs/apk/release/app-release-unsigned.apk`. La firma del APK de entrega se aplicó con `apksigner sign` y se comprobó con `apksigner verify --verbose --print-certs`. El almacén `mpaz-evaluacion.jks` contiene la misma clave de evaluación que se usó para la firma. También se comprobó que el certificado del APK y el del JKS tienen la misma huella SHA-256.
 
-![Captura de la verificación de firma del APK y de la coincidencia con el certificado del JKS](docs/evidencia-firma-mpaz.jpg)
+![Captura de la verificación de firma v3 del APK](docs/evidencia-firma-mpaz.png)
 
 ## Resultados de esta entrega
 
