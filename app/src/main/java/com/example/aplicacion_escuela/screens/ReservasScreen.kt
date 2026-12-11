@@ -1,6 +1,9 @@
 package com.example.aplicacion_escuela.screens
 
+import android.app.DatePickerDialog
+import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -8,6 +11,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
 import com.example.aplicacion_escuela.data.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -15,6 +19,8 @@ import retrofit2.HttpException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 enum class VistaReservas(val ruta: String, val titulo: String, val inspector: Boolean, val estado: String? = null) {
     SOLICITAR("solicitar", "Solicitar reserva", false),
@@ -274,72 +280,163 @@ private fun FormularioReserva(
     guardarBorrador: (BorradorReserva) -> Unit,
     enviar: (SolicitudReserva) -> Unit
 ) {
-    var espacioId by remember(borrador) { mutableStateOf(borrador.espacioId) }
-    var fecha by remember(borrador) { mutableStateOf(borrador.fecha) }
-    var inicio by remember(borrador) { mutableStateOf(borrador.inicio) }
-    var termino by remember(borrador) { mutableStateOf(borrador.termino) }
-    var actividad by remember(borrador) { mutableStateOf(borrador.actividad) }
-    var grupo by remember(borrador) { mutableStateOf(borrador.grupo) }
-    var asistentes by remember(borrador) { mutableStateOf(borrador.asistentes) }
-    var error by remember { mutableStateOf<String?>(null) }
-    Text("Espacios y capacidad", style = MaterialTheme.typography.titleLarge)
-    espacios.forEach { espacio ->
-        FilterChip(
-            selected = espacioId == espacio.id,
-            onClick = { espacioId = espacio.id },
-            label = { Text("${espacio.nombre} · hasta ${espacio.capacidad} personas") }
-        )
-    }
-    CampoReserva("Fecha (AAAA-MM-DD)", fecha) { fecha = it }
+    var campos by remember(borrador) { mutableStateOf(borrador) }
+    var intentoEnvio by remember(borrador) { mutableStateOf(false) }
+    var menuEspacios by remember { mutableStateOf(false) }
+    val contexto = LocalContext.current
+    val zona = ZoneId.of("America/Santiago")
+    val hoy = LocalDate.now(zona)
+    val espacio = espacios.find { it.id == campos.espacioId }
+    val validacion = validarSolicitud(campos, espacio, hoy)
+    val errores = if (intentoEnvio) validacion.errores else emptyMap()
+    val dia = runCatching { LocalDate.parse(campos.fecha) }.getOrNull()
+    val fechaVisible = dia?.format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
+    val editable = !ocupado && !guardandoBorrador
     val scope = rememberCoroutineScope()
-    var disponibilidad by remember(espacioId, fecha) { mutableStateOf<String?>(null) }
-    val dia = runCatching { LocalDate.parse(fecha.trim()) }.getOrNull()
-    val idConsultado = espacioId
-    val consultaActual = rememberUpdatedState(idConsultado to dia)
-    OutlinedButton(enabled = idConsultado != null && dia != null && disponibilidad != "Consultando…", onClick = {
-        if (idConsultado != null && dia != null) {
-            disponibilidad = "Consultando…"
-            scope.launch {
-                val mensaje = try {
-                    val horarios = consultarOcupados(idConsultado, dia.toString())
-                    if (horarios.isEmpty()) "Sin solicitudes para esta fecha."
-                    else "Horarios ocupados: " + horarios.joinToString { "${it.inicio.take(5)} a ${it.termino.take(5)}" }
-                } catch (cancelacion: CancellationException) {
-                    throw cancelacion
-                } catch (fallo: Exception) {
-                    mensajeErrorReserva(fallo)
+    val consulta = espacio?.id to dia
+    val consultaActual = rememberUpdatedState(consulta)
+    var disponibilidad by remember(consulta) { mutableStateOf<String?>(null) }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Espacio y horario", style = MaterialTheme.typography.titleMedium)
+            Box {
+                SelectorReserva(
+                    etiqueta = "Espacio",
+                    valor = espacio?.let { "${it.nombre} · hasta ${it.capacidad} personas" },
+                    error = errores[CampoSolicitud.ESPACIO],
+                    habilitado = editable && espacios.isNotEmpty(),
+                    onClick = { menuEspacios = true }
+                )
+                DropdownMenu(expanded = menuEspacios, onDismissRequest = { menuEspacios = false }) {
+                    espacios.forEach { opcion ->
+                        DropdownMenuItem(
+                            text = { Text("${opcion.nombre} · hasta ${opcion.capacidad} personas") },
+                            onClick = {
+                                campos = campos.copy(espacioId = opcion.id)
+                                menuEspacios = false
+                            }
+                        )
+                    }
                 }
-                if (consultaActual.value == (idConsultado to dia)) disponibilidad = mensaje
             }
+            if (espacios.isEmpty()) {
+                Text("Actualiza el catálogo para elegir un espacio.", style = MaterialTheme.typography.bodySmall)
+            }
+            SelectorReserva("Fecha", fechaVisible, errores[CampoSolicitud.FECHA], editable) {
+                val minimo = primerDiaReservable(LocalDate.now(zona))
+                val seleccion = dia?.takeUnless { it.isBefore(minimo) } ?: minimo
+                DatePickerDialog(
+                    contexto,
+                    { _, anio, mes, diaMes ->
+                        campos = campos.copy(fecha = LocalDate.of(anio, mes + 1, diaMes).toString())
+                    },
+                    seleccion.year, seleccion.monthValue - 1, seleccion.dayOfMonth
+                ).apply {
+                    datePicker.minDate = minimo.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+                }.show()
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SelectorReserva(
+                    "Inicio", campos.inicio.takeIf { it.isNotBlank() },
+                    errores[CampoSolicitud.INICIO], editable, Modifier.weight(1f)
+                ) {
+                    val hora = runCatching { LocalTime.parse(campos.inicio) }.getOrDefault(LocalTime.of(8, 0))
+                    TimePickerDialog(
+                        contexto,
+                        { _, h, m -> campos = campos.copy(inicio = LocalTime.of(h, m).toString()) },
+                        hora.hour, hora.minute, true
+                    ).show()
+                }
+                SelectorReserva(
+                    "Término", campos.termino.takeIf { it.isNotBlank() },
+                    errores[CampoSolicitud.TERMINO], editable, Modifier.weight(1f)
+                ) {
+                    val hora = runCatching { LocalTime.parse(campos.termino) }.getOrElse {
+                        runCatching { LocalTime.parse(campos.inicio).plusHours(1) }.getOrDefault(LocalTime.of(9, 0))
+                    }
+                    TimePickerDialog(
+                        contexto,
+                        { _, h, m -> campos = campos.copy(termino = LocalTime.of(h, m).toString()) },
+                        hora.hour, hora.minute, true
+                    ).show()
+                }
+            }
+            val id = espacio?.id
+            if (id != null && dia != null && validacion.errores[CampoSolicitud.FECHA] == null) {
+                TextButton(enabled = editable && disponibilidad != "Consultando…", onClick = {
+                    disponibilidad = "Consultando…"
+                    scope.launch {
+                        val resultado = try {
+                            val horarios = consultarOcupados(id, dia.toString())
+                            if (horarios.isEmpty()) "Sin solicitudes para esta fecha."
+                            else "Ocupado: " + horarios.joinToString { "${it.inicio.take(5)} a ${it.termino.take(5)}" }
+                        } catch (cancelacion: CancellationException) {
+                            throw cancelacion
+                        } catch (fallo: Exception) {
+                            mensajeErrorReserva(fallo)
+                        }
+                        if (consultaActual.value == consulta) disponibilidad = resultado
+                    }
+                }) { Text("Consultar horarios ocupados") }
+            }
+            disponibilidad?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
-    }) { Text("Consultar horarios ocupados") }
-    disponibilidad?.let { Text(it) }
-    CampoReserva("Hora de inicio (HH:MM)", inicio) { inicio = it }
-    CampoReserva("Hora de término (HH:MM)", termino) { termino = it }
-    CampoReserva("Actividad", actividad) { actividad = it }
-    CampoReserva("Curso o grupo", grupo) { grupo = it }
-    CampoReserva("Cantidad de participantes", asistentes) { asistentes = it }
-    error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    OutlinedButton(enabled = !guardandoBorrador && !ocupado, onClick = {
-        guardarBorrador(BorradorReserva(borrador.cuenta, espacioId, fecha, inicio, termino, actividad, grupo, asistentes))
-    }) { Text(if (guardandoBorrador) "Guardando…" else "Guardar borrador") }
-    Button(enabled = !ocupado && !guardandoBorrador && espacios.isNotEmpty(), onClick = {
-        val espacio = espacios.find { it.id == espacioId }
-        val participantes = asistentes.toIntOrNull()
-        val fechaValida = runCatching { LocalDate.parse(fecha.trim()) }.getOrNull()
-        val inicioValido = runCatching { LocalTime.parse(inicio.trim()) }.getOrNull()
-        val terminoValido = runCatching { LocalTime.parse(termino.trim()) }.getOrNull()
-        if (espacio == null || participantes == null || participantes <= 0 ||
-            fechaValida == null || inicioValido == null || terminoValido == null ||
-            actividad.isBlank() || grupo.isBlank()
-        ) {
-            error = "Selecciona un espacio y completa los campos con el formato indicado."
-        } else {
-            error = null
-            enviar(SolicitudReserva(espacio.id, fechaValida.toString(), inicioValido.toString(),
-                terminoValido.toString(), actividad.trim(), grupo.trim(), participantes))
+    }
+
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Datos de la reserva", style = MaterialTheme.typography.titleMedium)
+            CampoReserva("Actividad", campos.actividad, errores[CampoSolicitud.ACTIVIDAD], editable) {
+                campos = campos.copy(actividad = it)
+            }
+            CampoReserva("Curso o grupo", campos.grupo, errores[CampoSolicitud.GRUPO], editable) {
+                campos = campos.copy(grupo = it)
+            }
+            CampoReserva(
+                "Participantes", campos.asistentes, errores[CampoSolicitud.ASISTENTES], editable,
+                KeyboardType.Number
+            ) { campos = campos.copy(asistentes = it) }
         }
-    }) { Text("Enviar solicitud") }
+    }
+
+    Button(
+        enabled = editable,
+        onClick = {
+            intentoEnvio = true
+            val hoyActual = LocalDate.now(zona)
+            validarSolicitud(campos, espacio, hoyActual).solicitud?.let(enviar)
+        },
+        modifier = Modifier.fillMaxWidth()
+    ) { Text("Enviar solicitud") }
+
+    OutlinedButton(
+        enabled = editable,
+        onClick = { guardarBorrador(campos) },
+        modifier = Modifier.fillMaxWidth()
+    ) { Text(if (guardandoBorrador) "Guardando…" else "Guardar borrador") }
+}
+
+@Composable
+private fun SelectorReserva(
+    etiqueta: String,
+    valor: String?,
+    error: String?,
+    habilitado: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Column(modifier) {
+        Text(etiqueta, style = MaterialTheme.typography.labelLarge)
+        OutlinedButton(
+            onClick = onClick,
+            enabled = habilitado,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(valor ?: "Seleccionar") }
+        error?.let {
+            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+        }
+    }
 }
 
 @Composable
@@ -371,9 +468,23 @@ private fun TarjetaReserva(
 }
 
 @Composable
-internal fun CampoReserva(etiqueta: String, valor: String, cambiar: (String) -> Unit) {
+internal fun CampoReserva(
+    etiqueta: String,
+    valor: String,
+    error: String? = null,
+    habilitado: Boolean = true,
+    teclado: KeyboardType = KeyboardType.Text,
+    cambiar: (String) -> Unit
+) {
     OutlinedTextField(
-        value = valor, onValueChange = cambiar, label = { Text(etiqueta) },
-        singleLine = true, modifier = Modifier.fillMaxWidth()
+        value = valor,
+        onValueChange = cambiar,
+        label = { Text(etiqueta) },
+        isError = error != null,
+        supportingText = error?.let { mensaje -> { Text(mensaje) } },
+        enabled = habilitado,
+        keyboardOptions = KeyboardOptions(keyboardType = teclado),
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
     )
 }
