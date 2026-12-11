@@ -11,8 +11,8 @@ android {
     }
 
     defaultConfig {
-        resValue("string", "usuarios_url", providers.gradleProperty("mpazUsuariosUrl").getOrElse("http://10.0.2.2:8081/"))
-        resValue("string", "reservas_url", providers.gradleProperty("mpazReservasUrl").getOrElse("http://10.0.2.2:8080/"))
+        resValue("string", "usuarios_url", providers.gradleProperty("mpazUsuariosUrl").getOrElse("https://mpaz-usuarios-service-x1mo.onrender.com/"))
+        resValue("string", "reservas_url", providers.gradleProperty("mpazReservasUrl").getOrElse("https://mpaz-ticket-service.onrender.com/"))
         applicationId = "com.example.aplicacion_escuela"
         minSdk = 33
         targetSdk = 37

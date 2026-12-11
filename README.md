@@ -52,7 +52,7 @@ La consulta de clima utiliza `GET https://api.open-meteo.com/v1/forecast` con la
 1. Descarga la app Android desde `main` y los dos microservicios desde `codex/reservas-eft`. Usa las versiones de Gradle de sus wrappers. Los servicios usan una toolchain Java 21 y el proyecto móvil compila con Android SDK 37.
 2. En el servicio de usuarios establece `SERVER_PORT=8081`, `MPAZ_RESERVAS_DOCENTE_CLAVE` y `MPAZ_RESERVAS_INSPECTOR_CLAVE` con valores de demostración. Ejecuta `./gradlew bootRun` o `gradlew.bat bootRun` en Windows.
 3. En el servicio de reservas establece `PORT=8080`, `MPAZ_USUARIOS_URL=http://localhost:8081` y configura una base PostgreSQL de prueba con `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y `SPRING_DATASOURCE_PASSWORD`. Para inicializar el esquema de demostración, establece `SPRING_JPA_HIBERNATE_DDL_AUTO=update`. Inicia el servicio con `bootRun`.
-4. Ejecuta Android desde Android Studio. La configuración predeterminada del emulador apunta a `http://10.0.2.2:8081/` y `http://10.0.2.2:8080/`. Para servicios accesibles por HTTPS, establece `-PmpazUsuariosUrl=…` y `-PmpazReservasUrl=…` al compilar.
+4. Para apuntar el emulador a los servicios locales, compila con `-PmpazUsuariosUrl=http://10.0.2.2:8081/` y `-PmpazReservasUrl=http://10.0.2.2:8080/`. Sin esos parámetros la app apunta a los dos servicios de Render.
 
 ### APK firmado para Render
 

@@ -88,6 +88,9 @@ class ReservasApiClient(usuariosUrl: String, reservasUrl: String) {
         .build()
 }
 
+fun permiteModoLocal(error: Exception): Boolean =
+    error is IOException || (error is HttpException && error.code() in 500..599)
+
 fun mensajeErrorReserva(error: Exception): String = when {
     error is IOException -> "No hay conexión con el servicio. Vuelve a intentarlo."
     error is HttpException -> when (error.code()) {

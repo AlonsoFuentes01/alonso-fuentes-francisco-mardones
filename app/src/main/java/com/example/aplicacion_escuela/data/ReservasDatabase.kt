@@ -9,6 +9,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Upsert
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Entity(tableName = "borradores_reservas")
 data class BorradorReserva(
@@ -19,13 +21,33 @@ data class BorradorReserva(
     val termino: String = "",
     val actividad: String = "",
     val grupo: String = "",
-    val asistentes: String = ""
+    val asistentes: String = "",
+    @androidx.room.ColumnInfo(defaultValue = "'BORRADOR'")
+    val estadoLocal: String = "BORRADOR"
 )
+
+@Entity(tableName = "espacios_cache", primaryKeys = ["cuenta", "id"])
+data class EspacioCache(val cuenta: String, val id: Long, val nombre: String, val capacidad: Int)
 
 @Dao
 interface BorradorReservaDao {
     @Query("SELECT * FROM borradores_reservas WHERE cuenta = :cuenta")
     suspend fun buscar(cuenta: String): BorradorReserva?
+
+    @Query("SELECT * FROM espacios_cache WHERE cuenta = :cuenta ORDER BY nombre")
+    suspend fun buscarEspacios(cuenta: String): List<EspacioCache>
+
+    @Query("DELETE FROM espacios_cache WHERE cuenta = :cuenta")
+    suspend fun borrarEspacios(cuenta: String)
+
+    @androidx.room.Insert
+    suspend fun insertarEspacios(espacios: List<EspacioCache>)
+
+    @androidx.room.Transaction
+    suspend fun guardarEspacios(cuenta: String, espacios: List<EspacioReserva>) {
+        borrarEspacios(cuenta)
+        insertarEspacios(espacios.map { EspacioCache(cuenta, it.id, it.nombre, it.capacidad) })
+    }
 
     @Upsert
     suspend fun guardar(borrador: BorradorReserva)
@@ -34,11 +56,22 @@ interface BorradorReservaDao {
     suspend fun eliminar(cuenta: String)
 }
 
-@Database(entities = [BorradorReserva::class], version = 1, exportSchema = false)
+@Database(entities = [BorradorReserva::class, EspacioCache::class], version = 2, exportSchema = false)
 abstract class ReservasDatabase : RoomDatabase() {
     abstract fun borradores(): BorradorReservaDao
 
     companion object {
+        private val migracion = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS espacios_cache " +
+                        "(cuenta TEXT NOT NULL, id INTEGER NOT NULL, nombre TEXT NOT NULL, " +
+                        "capacidad INTEGER NOT NULL, PRIMARY KEY (cuenta, id))"
+                )
+                db.execSQL("ALTER TABLE borradores_reservas ADD COLUMN estadoLocal TEXT NOT NULL DEFAULT 'BORRADOR'")
+            }
+        }
+
         @Volatile private var instancia: ReservasDatabase? = null
 
         fun obtener(contexto: Context): ReservasDatabase = instancia ?: synchronized(this) {
@@ -46,7 +79,7 @@ abstract class ReservasDatabase : RoomDatabase() {
                 contexto.applicationContext,
                 ReservasDatabase::class.java,
                 "mpaz_reservas_local.db"
-            ).build().also { instancia = it }
+            ).addMigrations(migracion).build().also { instancia = it }
         }
     }
 }

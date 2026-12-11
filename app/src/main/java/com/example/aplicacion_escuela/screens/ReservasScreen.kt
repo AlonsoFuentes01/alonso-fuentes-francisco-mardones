@@ -10,6 +10,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.aplicacion_escuela.data.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import retrofit2.HttpException
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
@@ -36,12 +38,15 @@ fun ReservasScreen(
         if (vista == VistaReservas.SOLICITAR) ReservasDatabase.obtener(contexto).borradores() else null
     }
     var borrador by remember(cuenta) { mutableStateOf<BorradorReserva?>(null) }
+    var estadoLocal by remember(cuenta) { mutableStateOf("BORRADOR") }
     var avisoBorrador by remember(cuenta) { mutableStateOf<String?>(null) }
     var guardandoBorrador by remember(cuenta) { mutableStateOf(false) }
     LaunchedEffect(dao, cuenta) {
         if (dao != null) {
             borrador = try {
-                dao.buscar(cuenta) ?: BorradorReserva(cuenta)
+                val local = dao.buscar(cuenta) ?: BorradorReserva(cuenta)
+                estadoLocal = local.estadoLocal
+                local
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
             } catch (_: Exception) {
@@ -60,7 +65,15 @@ fun ReservasScreen(
     var confirmacion by remember { mutableStateOf<Pair<String, suspend () -> Unit>?>(null) }
 
     suspend fun actualizar() {
-        espacios = api.espacios(token)
+        espacios = try {
+            api.espacios(token)
+        } catch (fallo: Exception) {
+            if (permiteModoLocal(fallo) && dao != null) {
+                espacios = dao.buscarEspacios(cuenta).map { EspacioReserva(it.id, it.nombre, it.capacidad) }
+            }
+            throw fallo
+        }
+        dao?.guardarEspacios(cuenta, espacios)
         if (vista != VistaReservas.SOLICITAR) reservas = api.consultar(token)
     }
 
@@ -81,7 +94,55 @@ fun ReservasScreen(
         }
     }
 
+    suspend fun enviarPendiente(local: BorradorReserva) {
+        val almacenamiento = requireNotNull(dao)
+        val solicitud = SolicitudReserva(
+            requireNotNull(local.espacioId), local.fecha, local.inicio, local.termino,
+            local.actividad, local.grupo, local.asistentes.toInt()
+        )
+
+        // Si falla esta consulta, todavía no se ha intentado crear la reserva.
+        espacios = try {
+            api.espacios(token)
+        } catch (fallo: Exception) {
+            if (permiteModoLocal(fallo) && dao != null) {
+                espacios = dao.buscarEspacios(cuenta).map { EspacioReserva(it.id, it.nombre, it.capacidad) }
+            }
+            throw fallo
+        }
+        dao?.guardarEspacios(cuenta, espacios)
+        almacenamiento.guardar(local.copy(estadoLocal = "SIN_CONFIRMAR"))
+        estadoLocal = "SIN_CONFIRMAR"
+        val creada = try {
+            api.solicitar(token, solicitud)
+        } catch (fallo: HttpException) {
+            if (fallo.code() in listOf(400, 401, 403, 404, 409)) {
+                val editable = local.copy(estadoLocal = "BORRADOR")
+                almacenamiento.guardar(editable)
+                borrador = editable
+                estadoLocal = "BORRADOR"
+            }
+            throw fallo
+        }
+        aviso = "Solicitud #${creada.id} enviada. Puedes seguirla en Mis solicitudes."
+        almacenamiento.eliminar(cuenta)
+        estadoLocal = "BORRADOR"
+    }
+
+    suspend fun sincronizarPendiente() {
+        val local = dao?.buscar(cuenta) ?: return
+        if (local.estadoLocal == "EN_COLA") {
+            enviarPendiente(local)
+        }
+    }
+
     LaunchedEffect(vista, token) { operar { actualizar() } }
+    LaunchedEffect(estadoLocal, token) {
+        while (estadoLocal == "EN_COLA") {
+            if (!ocupado) operar { sincronizarPendiente() }
+            delay(10_000)
+        }
+    }
     LaunchedEffect(vista) {
         if (vista == VistaReservas.SOLICITAR) {
             clima = try {
@@ -104,7 +165,7 @@ fun ReservasScreen(
         Text(vista.titulo, style = MaterialTheme.typography.headlineMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TextButton(onClick = onVolver) { Text("Volver") }
-            OutlinedButton(enabled = !ocupado, onClick = { operar { actualizar() } }) { Text("Actualizar") }
+            OutlinedButton(enabled = !ocupado, onClick = { operar { actualizar(); sincronizarPendiente() } }) { Text("Actualizar") }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         aviso?.let { Text(it) }
@@ -114,7 +175,25 @@ fun ReservasScreen(
             Text(clima)
             avisoBorrador?.let { Text(it) }
             val inicial = borrador
-            if (dao != null && inicial != null && aviso == null) {
+            if (estadoLocal == "EN_COLA") {
+                Text("Solicitud guardada en este dispositivo. Se enviará cuando vuelva la conexión mientras estés en esta pantalla.")
+            }
+            if (estadoLocal == "SIN_CONFIRMAR" && aviso == null) {
+                Text("El envío pudo haber llegado al servidor. Revisa Mis solicitudes antes de volver a enviarlo.")
+                TextButton(enabled = !ocupado, onClick = {
+                    operar {
+                        val almacenamiento = requireNotNull(dao)
+                        val local = almacenamiento.buscar(cuenta)
+                        if (local != null) {
+                            val editable = local.copy(estadoLocal = "BORRADOR")
+                            almacenamiento.guardar(editable)
+                            borrador = editable
+                            estadoLocal = "BORRADOR"
+                        }
+                    }
+                }) { Text("Volver a editar el borrador") }
+            }
+            if (dao != null && inicial != null && aviso == null && estadoLocal == "BORRADOR") {
                 FormularioReserva(
                     espacios = espacios,
                     ocupado = ocupado,
@@ -141,16 +220,14 @@ fun ReservasScreen(
                     }
                 ) { solicitud ->
                     confirmacion = "¿Enviar esta solicitud de reserva?" to {
-                        val creada = api.solicitar(token, solicitud)
-                        aviso = "Solicitud #${creada.id} enviada. Puedes seguirla en Mis solicitudes."
-                        avisoBorrador = null
-                        try {
-                            dao.eliminar(cuenta)
-                        } catch (cancelacion: CancellationException) {
-                            throw cancelacion
-                        } catch (_: Exception) {
-                            avisoBorrador = "La solicitud se envió, pero el borrador local no se pudo borrar."
-                        }
+                        val local = BorradorReserva(
+                            cuenta, solicitud.espacioId, solicitud.fecha, solicitud.inicio,
+                            solicitud.termino, solicitud.actividad, solicitud.grupo,
+                            solicitud.participantes.toString(), estadoLocal = "EN_COLA"
+                        )
+                        dao.guardar(local)
+                        estadoLocal = "EN_COLA"
+                        enviarPendiente(local)
                     }
                 }
             }
