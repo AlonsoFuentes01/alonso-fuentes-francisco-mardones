@@ -114,6 +114,10 @@ fun RegisterForm(api: AccesoLocal, onRegistered: (String, Boolean) -> Unit) {
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
+            colors = if (ocupado) ButtonDefaults.buttonColors(
+                disabledContainerColor = MaterialTheme.colorScheme.primary,
+                disabledContentColor = MaterialTheme.colorScheme.onPrimary
+            ) else ButtonDefaults.buttonColors(),
             enabled = !ocupado && documento != null && correo.isNotBlank() && clave.length in 6..128,
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = RoundedCornerShape(10.dp),
@@ -144,7 +148,7 @@ fun RegisterForm(api: AccesoLocal, onRegistered: (String, Boolean) -> Unit) {
                     }
                 }
             }
-        ) { Text("Registrarme") }
+        ) { ContenidoBotonAcceso(ocupado, "Registrarme", "Registrando…") }
     }
 }
 

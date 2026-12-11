@@ -44,6 +44,10 @@ fun LoginForm(api: AccesoLocal, usuarioInicial: String, onLoggedIn: (SesionApp) 
         )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(
+            colors = if (ocupado) ButtonDefaults.buttonColors(
+                disabledContainerColor = MaterialTheme.colorScheme.primary,
+                disabledContentColor = MaterialTheme.colorScheme.onPrimary
+            ) else ButtonDefaults.buttonColors(),
             enabled = !ocupado && usuario.isNotBlank() && clave.isNotBlank(),
             onClick = {
                 ocupado = true
@@ -62,6 +66,6 @@ fun LoginForm(api: AccesoLocal, usuarioInicial: String, onLoggedIn: (SesionApp) 
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = RoundedCornerShape(10.dp)
-        ) { Text("Iniciar sesión") }
+        ) { ContenidoBotonAcceso(ocupado, "Iniciar sesión", "Ingresando…") }
     }
 }

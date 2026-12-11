@@ -14,12 +14,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.aplicacion_escuela.R
 import com.example.aplicacion_escuela.data.SesionApp
 import com.example.aplicacion_escuela.data.AccesoLocal
 
-private val coloresAcceso = lightColorScheme(
+internal val coloresAcceso = lightColorScheme(
     primary = Color(0xFF006B69),
     onPrimary = Color.White,
     surface = Color.White,
@@ -48,18 +49,7 @@ fun AuthScreen(api: AccesoLocal, onLoggedIn: (SesionApp) -> Unit) {
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().background(coloresAcceso.primary)
-                        .padding(vertical = 24.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.logo_marcela_paz),
-                        contentDescription = "Escuela Escritora Marcela Paz",
-                        modifier = Modifier.size(154.dp).clip(RoundedCornerShape(22.dp))
-                            .background(Color.White).padding(10.dp)
-                    )
-                }
+                EncabezadoAcceso(154.dp)
                 Column(
                     modifier = Modifier.fillMaxWidth().background(coloresAcceso.primary)
                         .background(Color.White, RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
@@ -98,4 +88,33 @@ fun AuthScreen(api: AccesoLocal, onLoggedIn: (SesionApp) -> Unit) {
             }
         }
     }
+}
+
+@Composable
+internal fun EncabezadoAcceso(tamano: Dp) {
+    Box(
+        modifier = Modifier.fillMaxWidth().background(coloresAcceso.primary)
+            .padding(vertical = 24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(R.drawable.logo_marcela_paz),
+            contentDescription = "Escuela Escritora Marcela Paz",
+            modifier = Modifier.size(tamano).clip(RoundedCornerShape(22.dp))
+                .background(Color.White).padding(10.dp)
+        )
+    }
+}
+
+@Composable
+internal fun ContenidoBotonAcceso(ocupado: Boolean, accion: String, espera: String) {
+    if (ocupado) {
+        CircularProgressIndicator(
+            modifier = Modifier.size(20.dp),
+            strokeWidth = 2.dp,
+            color = LocalContentColor.current
+        )
+        Spacer(Modifier.width(10.dp))
+    }
+    Text(if (ocupado) espera else accion)
 }
