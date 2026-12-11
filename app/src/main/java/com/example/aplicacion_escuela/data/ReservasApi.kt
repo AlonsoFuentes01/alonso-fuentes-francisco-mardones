@@ -78,8 +78,15 @@ interface ReservasApi {
     ): DetalleReserva
 }
 
+interface EstadoUsuariosApi {
+    @GET("api/sesiones/actual")
+    suspend fun comprobar(): retrofit2.Response<Void>
+}
+
 class ReservasApiClient(usuariosUrl: String, reservasUrl: String) {
-    val sesiones = cliente(usuariosUrl).create(SesionesReservaApi::class.java)
+    private val usuarios = cliente(usuariosUrl)
+    val estado = usuarios.create(EstadoUsuariosApi::class.java)
+    val sesiones = usuarios.create(SesionesReservaApi::class.java)
     val reservas = cliente(reservasUrl).create(ReservasApi::class.java)
 
     private fun cliente(url: String): Retrofit = Retrofit.Builder()
@@ -92,6 +99,7 @@ fun permiteModoLocal(error: Exception): Boolean =
     error is IOException || (error is HttpException && error.code() in 500..599)
 
 fun mensajeErrorReserva(error: Exception): String = when {
+    error is ErrorAcceso -> error.aviso
     error is IOException -> "No hay conexión con el servicio. Vuelve a intentarlo."
     error is HttpException -> when (error.code()) {
         400 -> "Revisa los datos, la capacidad, el horario y la anticipación de un día hábil."

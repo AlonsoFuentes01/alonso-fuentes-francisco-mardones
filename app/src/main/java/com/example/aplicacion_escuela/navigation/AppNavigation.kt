@@ -15,23 +15,24 @@ fun AppNavigation() {
     val api = remember {
         ReservasApiClient(contexto.getString(R.string.usuarios_url), contexto.getString(R.string.reservas_url))
     }
-    var sesion by remember { mutableStateOf<AccesoReserva?>(null) }
+    val acceso = remember(api) { AccesoLocal(api.sesiones, ReservasDatabase.obtener(contexto).cuentas()) }
+    var sesion by remember { mutableStateOf<SesionApp?>(null) }
     // Al perder la sesión en memoria también se descarta la pila de pantallas privadas.
     val activa = sesion
-    key(activa?.token) {
+    key(activa) {
         val nav = rememberNavController()
         NavHost(nav, startDestination = if (activa == null) "auth" else "welcome") {
             if (activa == null) {
                 composable("auth") {
-                    AuthScreen(api.sesiones) { sesion = it }
+                    AuthScreen(acceso) { sesion = it }
                 }
             } else {
-                val token = "Bearer " + activa.token
+                val token = activa.token?.let { "Bearer " + it }
                 val inspector = activa.rol == "INSPECTOR"
                 val perfil = { nav.navigate("perfil") }
                 val salir = { sesion = null }
                 composable("welcome") {
-                    HomeScreen(activa.usuario) {
+                    HomeScreen(activa, api.estado) {
                         nav.navigate("home") { popUpTo("welcome") { inclusive = true } }
                     }
                 }
@@ -47,7 +48,7 @@ fun AppNavigation() {
                 VistaReservas.entries.filter { it.inspector == inspector }.forEach { vista ->
                     composable(vista.ruta) {
                         ReservasScreen(
-                            api.reservas, token, vista, activa.usuario,
+                            api.reservas, token, vista, if (activa.pendiente) "pendiente:" + activa.usuario else activa.usuario,
                             onVolver = { nav.popBackStack() }
                         )
                     }
@@ -55,7 +56,7 @@ fun AppNavigation() {
                 composable("perfil") {
                     GestionarPerfilScreen(
                         onChangePassword = { actual, nueva ->
-                            api.sesiones.cambiarClave(token, CambioClaveReserva(actual, nueva))
+                            acceso.cambiarClave(activa, actual, nueva)
                         },
                         onBack = { nav.popBackStack() }
                     )

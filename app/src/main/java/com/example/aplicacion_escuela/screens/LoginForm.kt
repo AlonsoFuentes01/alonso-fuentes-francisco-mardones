@@ -3,6 +3,8 @@ package com.example.aplicacion_escuela.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -13,7 +15,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun LoginForm(api: SesionesReservaApi, usuarioInicial: String, onLoggedIn: (AccesoReserva) -> Unit) {
+fun LoginForm(api: AccesoLocal, usuarioInicial: String, onLoggedIn: (SesionApp) -> Unit) {
     val scope = rememberCoroutineScope()
     var usuario by remember(usuarioInicial) { mutableStateOf(usuarioInicial) }
     var clave by remember { mutableStateOf("") }
@@ -21,9 +23,19 @@ fun LoginForm(api: SesionesReservaApi, usuarioInicial: String, onLoggedIn: (Acce
     var ocupado by remember { mutableStateOf(false) }
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        CampoReserva("Correo institucional o usuario", usuario) { usuario = it }
+        OutlinedTextField(
+            value = usuario,
+            onValueChange = { usuario = it },
+            label = { Text("Correo institucional o usuario") },
+            colors = coloresCampoAcceso(),
+            shape = RoundedCornerShape(10.dp),
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
         OutlinedTextField(
             value = clave,
+            colors = coloresCampoAcceso(),
+            shape = RoundedCornerShape(10.dp),
             onValueChange = { clave = it },
             label = { Text("Contraseña") },
             visualTransformation = PasswordVisualTransformation(),
@@ -48,7 +60,8 @@ fun LoginForm(api: SesionesReservaApi, usuarioInicial: String, onLoggedIn: (Acce
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            shape = RoundedCornerShape(10.dp)
         ) { Text("Iniciar sesión") }
     }
 }

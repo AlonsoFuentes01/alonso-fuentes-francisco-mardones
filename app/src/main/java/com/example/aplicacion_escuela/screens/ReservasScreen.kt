@@ -34,7 +34,7 @@ enum class VistaReservas(val ruta: String, val titulo: String, val inspector: Bo
 @Composable
 fun ReservasScreen(
     api: ReservasApi,
-    token: String,
+    token: String?,
     vista: VistaReservas,
     cuenta: String,
     onVolver: () -> Unit
@@ -70,9 +70,11 @@ fun ReservasScreen(
     var clima by remember { mutableStateOf("Consultando condiciones actuales…") }
     var confirmacion by remember { mutableStateOf<Pair<String, suspend () -> Unit>?>(null) }
 
+    fun tokenRemoto() = token ?: throw java.io.IOException("Sesión local")
+
     suspend fun actualizar() {
         espacios = try {
-            api.espacios(token)
+            api.espacios(tokenRemoto())
         } catch (fallo: Exception) {
             if (permiteModoLocal(fallo) && dao != null) {
                 espacios = dao.buscarEspacios(cuenta).map { EspacioReserva(it.id, it.nombre, it.capacidad) }
@@ -80,7 +82,7 @@ fun ReservasScreen(
             throw fallo
         }
         dao?.guardarEspacios(cuenta, espacios)
-        if (vista != VistaReservas.SOLICITAR) reservas = api.consultar(token)
+        if (vista != VistaReservas.SOLICITAR) reservas = api.consultar(tokenRemoto())
     }
 
     fun operar(accion: suspend () -> Unit) {
@@ -109,7 +111,7 @@ fun ReservasScreen(
 
         // Si falla esta consulta, todavía no se ha intentado crear la reserva.
         espacios = try {
-            api.espacios(token)
+            api.espacios(tokenRemoto())
         } catch (fallo: Exception) {
             if (permiteModoLocal(fallo) && dao != null) {
                 espacios = dao.buscarEspacios(cuenta).map { EspacioReserva(it.id, it.nombre, it.capacidad) }
@@ -120,7 +122,7 @@ fun ReservasScreen(
         almacenamiento.guardar(local.copy(estadoLocal = "SIN_CONFIRMAR"))
         estadoLocal = "SIN_CONFIRMAR"
         val creada = try {
-            api.solicitar(token, solicitud)
+            api.solicitar(tokenRemoto(), solicitud)
         } catch (fallo: HttpException) {
             if (fallo.code() in listOf(400, 401, 403, 404, 409)) {
                 val editable = local.copy(estadoLocal = "BORRADOR")
@@ -205,7 +207,7 @@ fun ReservasScreen(
                     ocupado = ocupado,
                     guardandoBorrador = guardandoBorrador,
                     borrador = inicial,
-                    consultarOcupados = { id, fecha -> api.ocupados(token, id, fecha) },
+                    consultarOcupados = { id, fecha -> api.ocupados(tokenRemoto(), id, fecha) },
                     guardarBorrador = { campos ->
                         if (!guardandoBorrador && !ocupado) {
                             guardandoBorrador = true
@@ -246,7 +248,7 @@ fun ReservasScreen(
                     TarjetaReserva(reserva, espacio, vista == VistaReservas.PENDIENTES && !ocupado) { decision ->
                         val pregunta = if (decision.aceptada) "¿Aceptar la solicitud?" else "¿Rechazar la solicitud?"
                         confirmacion = pregunta to {
-                            val resuelta = api.resolver(token, reserva.id, decision)
+                            val resuelta = api.resolver(tokenRemoto(), reserva.id, decision)
                             reservas = reservas.map { if (it.id == resuelta.id) resuelta else it }
                         }
                     }
