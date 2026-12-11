@@ -6,6 +6,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.example.aplicacion_escuela.data.*
 import kotlinx.coroutines.CancellationException
@@ -23,7 +24,32 @@ enum class VistaReservas(val ruta: String, val titulo: String, val inspector: Bo
 }
 
 @Composable
-fun ReservasScreen(api: ReservasApi, token: String, vista: VistaReservas, onVolver: () -> Unit) {
+fun ReservasScreen(
+    api: ReservasApi,
+    token: String,
+    vista: VistaReservas,
+    cuenta: String,
+    onVolver: () -> Unit
+) {
+    val contexto = LocalContext.current
+    val dao = remember(contexto.applicationContext, vista) {
+        if (vista == VistaReservas.SOLICITAR) ReservasDatabase.obtener(contexto).borradores() else null
+    }
+    var borrador by remember(cuenta) { mutableStateOf<BorradorReserva?>(null) }
+    var avisoBorrador by remember(cuenta) { mutableStateOf<String?>(null) }
+    var guardandoBorrador by remember(cuenta) { mutableStateOf(false) }
+    LaunchedEffect(dao, cuenta) {
+        if (dao != null) {
+            borrador = try {
+                dao.buscar(cuenta) ?: BorradorReserva(cuenta)
+            } catch (cancelacion: CancellationException) {
+                throw cancelacion
+            } catch (_: Exception) {
+                avisoBorrador = "No se pudo recuperar el borrador local."
+                BorradorReserva(cuenta)
+            }
+        }
+    }
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     var aviso by remember { mutableStateOf<String?>(null) }
@@ -86,13 +112,45 @@ fun ReservasScreen(api: ReservasApi, token: String, vista: VistaReservas, onVolv
         if (vista == VistaReservas.SOLICITAR) {
             Text("Condiciones para el huerto · Open-Meteo")
             Text(clima)
-            if (espacios.isNotEmpty() && aviso == null) {
-                FormularioReserva(espacios, ocupado, consultarOcupados = { id, fecha ->
-                    api.ocupados(token, id, fecha)
-                }) { solicitud ->
+            avisoBorrador?.let { Text(it) }
+            val inicial = borrador
+            if (dao != null && inicial != null && aviso == null) {
+                FormularioReserva(
+                    espacios = espacios,
+                    ocupado = ocupado,
+                    guardandoBorrador = guardandoBorrador,
+                    borrador = inicial,
+                    consultarOcupados = { id, fecha -> api.ocupados(token, id, fecha) },
+                    guardarBorrador = { campos ->
+                        if (!guardandoBorrador && !ocupado) {
+                            guardandoBorrador = true
+                            avisoBorrador = null
+                            scope.launch {
+                                try {
+                                    dao.guardar(campos)
+                                    avisoBorrador = "Borrador guardado en este dispositivo."
+                                } catch (cancelacion: CancellationException) {
+                                    throw cancelacion
+                                } catch (_: Exception) {
+                                    avisoBorrador = "No se pudo guardar el borrador."
+                                } finally {
+                                    guardandoBorrador = false
+                                }
+                            }
+                        }
+                    }
+                ) { solicitud ->
                     confirmacion = "¿Enviar esta solicitud de reserva?" to {
                         val creada = api.solicitar(token, solicitud)
                         aviso = "Solicitud #${creada.id} enviada. Puedes seguirla en Mis solicitudes."
+                        avisoBorrador = null
+                        try {
+                            dao.eliminar(cuenta)
+                        } catch (cancelacion: CancellationException) {
+                            throw cancelacion
+                        } catch (_: Exception) {
+                            avisoBorrador = "La solicitud se envió, pero el borrador local no se pudo borrar."
+                        }
                     }
                 }
             }
@@ -133,37 +191,40 @@ fun ReservasScreen(api: ReservasApi, token: String, vista: VistaReservas, onVolv
 private fun FormularioReserva(
     espacios: List<EspacioReserva>,
     ocupado: Boolean,
+    guardandoBorrador: Boolean,
+    borrador: BorradorReserva,
     consultarOcupados: suspend (Long, String) -> List<HorarioReserva>,
+    guardarBorrador: (BorradorReserva) -> Unit,
     enviar: (SolicitudReserva) -> Unit
 ) {
-    var seleccionado by remember { mutableStateOf<EspacioReserva?>(null) }
-    var fecha by remember { mutableStateOf("") }
-    var inicio by remember { mutableStateOf("") }
-    var termino by remember { mutableStateOf("") }
-    var actividad by remember { mutableStateOf("") }
-    var grupo by remember { mutableStateOf("") }
-    var asistentes by remember { mutableStateOf("") }
+    var espacioId by remember(borrador) { mutableStateOf(borrador.espacioId) }
+    var fecha by remember(borrador) { mutableStateOf(borrador.fecha) }
+    var inicio by remember(borrador) { mutableStateOf(borrador.inicio) }
+    var termino by remember(borrador) { mutableStateOf(borrador.termino) }
+    var actividad by remember(borrador) { mutableStateOf(borrador.actividad) }
+    var grupo by remember(borrador) { mutableStateOf(borrador.grupo) }
+    var asistentes by remember(borrador) { mutableStateOf(borrador.asistentes) }
     var error by remember { mutableStateOf<String?>(null) }
     Text("Espacios y capacidad", style = MaterialTheme.typography.titleLarge)
     espacios.forEach { espacio ->
         FilterChip(
-            selected = seleccionado?.id == espacio.id,
-            onClick = { seleccionado = espacio },
+            selected = espacioId == espacio.id,
+            onClick = { espacioId = espacio.id },
             label = { Text("${espacio.nombre} · hasta ${espacio.capacidad} personas") }
         )
     }
     CampoReserva("Fecha (AAAA-MM-DD)", fecha) { fecha = it }
     val scope = rememberCoroutineScope()
-    var disponibilidad by remember(seleccionado?.id, fecha) { mutableStateOf<String?>(null) }
-    val espacioId = seleccionado?.id
+    var disponibilidad by remember(espacioId, fecha) { mutableStateOf<String?>(null) }
     val dia = runCatching { LocalDate.parse(fecha.trim()) }.getOrNull()
-    val consultaActual = rememberUpdatedState(espacioId to dia)
-    OutlinedButton(enabled = espacioId != null && dia != null && disponibilidad != "Consultando…", onClick = {
-        if (espacioId != null && dia != null) {
+    val idConsultado = espacioId
+    val consultaActual = rememberUpdatedState(idConsultado to dia)
+    OutlinedButton(enabled = idConsultado != null && dia != null && disponibilidad != "Consultando…", onClick = {
+        if (idConsultado != null && dia != null) {
             disponibilidad = "Consultando…"
             scope.launch {
                 val mensaje = try {
-                    val horarios = consultarOcupados(espacioId, dia.toString())
+                    val horarios = consultarOcupados(idConsultado, dia.toString())
                     if (horarios.isEmpty()) "Sin solicitudes para esta fecha."
                     else "Horarios ocupados: " + horarios.joinToString { "${it.inicio.take(5)} a ${it.termino.take(5)}" }
                 } catch (cancelacion: CancellationException) {
@@ -171,7 +232,7 @@ private fun FormularioReserva(
                 } catch (fallo: Exception) {
                     mensajeErrorReserva(fallo)
                 }
-                if (consultaActual.value == (espacioId to dia)) disponibilidad = mensaje
+                if (consultaActual.value == (idConsultado to dia)) disponibilidad = mensaje
             }
         }
     }) { Text("Consultar horarios ocupados") }
@@ -182,8 +243,11 @@ private fun FormularioReserva(
     CampoReserva("Curso o grupo", grupo) { grupo = it }
     CampoReserva("Cantidad de participantes", asistentes) { asistentes = it }
     error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    Button(enabled = !ocupado, onClick = {
-        val espacio = seleccionado
+    OutlinedButton(enabled = !guardandoBorrador && !ocupado, onClick = {
+        guardarBorrador(BorradorReserva(borrador.cuenta, espacioId, fecha, inicio, termino, actividad, grupo, asistentes))
+    }) { Text(if (guardandoBorrador) "Guardando…" else "Guardar borrador") }
+    Button(enabled = !ocupado && !guardandoBorrador && espacios.isNotEmpty(), onClick = {
+        val espacio = espacios.find { it.id == espacioId }
         val participantes = asistentes.toIntOrNull()
         val fechaValida = runCatching { LocalDate.parse(fecha.trim()) }.getOrNull()
         val inicioValido = runCatching { LocalTime.parse(inicio.trim()) }.getOrNull()

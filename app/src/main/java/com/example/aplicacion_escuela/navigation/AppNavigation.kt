@@ -46,7 +46,10 @@ fun AppNavigation() {
                 }
                 VistaReservas.entries.filter { it.inspector == inspector }.forEach { vista ->
                     composable(vista.ruta) {
-                        ReservasScreen(api.reservas, token, vista, onVolver = { nav.popBackStack() })
+                        ReservasScreen(
+                            api.reservas, token, vista, activa.usuario,
+                            onVolver = { nav.popBackStack() }
+                        )
                     }
                 }
                 composable("perfil") {
