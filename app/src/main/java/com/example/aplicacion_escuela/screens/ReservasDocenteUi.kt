@@ -26,18 +26,6 @@ private val mesBreve = DateTimeFormatter.ofPattern("MMM", idiomaReserva)
 @Composable
 internal fun MarcoReservas(vista: VistaReservas, ocupado: Boolean, volver: () -> Unit,
     actualizar: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
-    if (vista.inspector) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(vista.titulo, style = MaterialTheme.typography.headlineMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = volver) { Text("Volver") }
-                OutlinedButton(enabled = !ocupado, onClick = actualizar) { Text("Actualizar") }
-            }
-            contenido()
-        }
-        return
-    }
     Column(Modifier.fillMaxSize().background(Color.White)) {
         Row(Modifier.fillMaxWidth().background(coloresAcceso.primary).padding(4.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -80,13 +68,13 @@ private fun DatoSolicitud(icono: Int, dato: String) {
 }
 
 @Composable
-internal fun TarjetaDocente(reserva: DetalleReserva, espacio: String, agenda: Boolean) {
+internal fun TarjetaDetalleReserva(reserva: DetalleReserva, espacio: String, agenda: Boolean, inspector: Boolean) {
     val fecha = runCatching { LocalDate.parse(reserva.fecha) }.getOrNull()
     val horario = "${reserva.inicio.take(5)} a ${reserva.termino.take(5)}"
     val grupo = "${reserva.actividad} · ${reserva.grupo}"
     val participantes = "${reserva.participantes} participantes · ${reserva.solicitante}"
     OutlinedCard(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.outlinedCardColors(containerColor = Color.White)) {
+        colors = CardDefaults.outlinedCardColors(containerColor = if (inspector) coloresAcceso.surfaceVariant else Color.White)) {
         Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (agenda) {
                 Column(Modifier.background(coloresAcceso.secondaryContainer, RoundedCornerShape(10.dp)).padding(10.dp),
@@ -122,7 +110,9 @@ internal fun TarjetaDocente(reserva: DetalleReserva, espacio: String, agenda: Bo
                 DatoSolicitud(R.drawable.doc_lista, grupo)
                 DatoSolicitud(R.drawable.doc_perfil, if (agenda) "#${reserva.id} · $participantes" else participantes)
                 reserva.justificacion?.takeIf { it.isNotBlank() }?.let {
-                    Text("Justificación: $it", style = MaterialTheme.typography.bodyMedium)
+                    val fondo = if (inspector && reserva.estado == "RECHAZADA") coloresAcceso.errorContainer else Color.Transparent
+                    Text("Justificación: $it", modifier = Modifier.background(fondo, RoundedCornerShape(8.dp))
+                        .padding(if (inspector) 8.dp else 0.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }

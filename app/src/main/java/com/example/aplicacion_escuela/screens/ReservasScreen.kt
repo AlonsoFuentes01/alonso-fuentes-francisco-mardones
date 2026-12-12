@@ -3,6 +3,8 @@ package com.example.aplicacion_escuela.screens
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -170,7 +172,7 @@ fun ReservasScreen(
         }
     }
 
-    MaterialTheme(colorScheme = if (vista.inspector) MaterialTheme.colorScheme else coloresAcceso) {
+    MaterialTheme(colorScheme = coloresAcceso) {
         MarcoReservas(vista, ocupado, onVolver, actualizar = { operar { actualizar(); sincronizarPendiente() } }) {
             error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             aviso?.let { Text(it) }
@@ -237,16 +239,27 @@ fun ReservasScreen(
                 }
             } else {
                 val filtradas = reservas.filter { vista.estado == null || it.estado == vista.estado }
-                val agenda = vista == VistaReservas.RESERVADOS
+                val agenda = vista == VistaReservas.RESERVADOS || vista == VistaReservas.ACEPTADAS
                 val visibles = if (agenda) filtradas.sortedWith(compareBy({ it.fecha }, { it.inicio }, { it.id })) else filtradas
-                if (visibles.isEmpty() && !ocupado && error == null) Text(if (agenda) "Aún no tienes espacios reservados." else "No hay solicitudes en esta vista.")
+                if (visibles.isEmpty() && !ocupado && error == null) {
+                    if (vista == VistaReservas.PENDIENTES) {
+                        Column(Modifier.fillMaxWidth().background(coloresAcceso.surfaceVariant, RoundedCornerShape(14.dp)).padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Icon(painterResource(R.drawable.doc_lista), null, tint = coloresAcceso.primary)
+                            Text("No hay solicitudes pendientes")
+                        }
+                    } else Text(when (vista) {
+                        VistaReservas.ACEPTADAS -> "No hay reservas aceptadas."
+                        VistaReservas.RESERVADOS -> "Aún no tienes espacios reservados."
+                        else -> "No hay solicitudes en esta vista."
+                    })
+                }
                 visibles.forEach { reserva ->
                     key(reserva.id) {
                         val espacio = espacios.find { it.id == reserva.espacioId }?.nombre ?: "Espacio ${reserva.espacioId}"
-                        if (!vista.inspector) {
-                            TarjetaDocente(reserva, espacio, agenda)
-                        } else {
-                            TarjetaReserva(reserva, espacio, vista == VistaReservas.PENDIENTES && !ocupado) { decision ->
+                        TarjetaDetalleReserva(reserva, espacio, agenda, vista.inspector)
+                        if (vista == VistaReservas.PENDIENTES) {
+                            ControlesDecision(!ocupado) { decision ->
                                 val pregunta = if (decision.aceptada) "¿Aceptar la solicitud?" else "¿Rechazar la solicitud?"
                                 confirmacion = pregunta to {
                                     val resuelta = api.resolver(tokenRemoto(), reserva.id, decision)
@@ -452,29 +465,16 @@ private fun SelectorReserva(
 }
 
 @Composable
-private fun TarjetaReserva(
-    reserva: DetalleReserva,
-    espacio: String,
-    permiteDecision: Boolean,
-    decidir: (DecisionReserva) -> Unit
-) {
+private fun ControlesDecision(habilitado: Boolean, decidir: (DecisionReserva) -> Unit) {
     var justificacion by remember { mutableStateOf("") }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("#${reserva.id} · $espacio", style = MaterialTheme.typography.titleMedium)
-            Text("${reserva.fecha} · ${reserva.inicio.take(5)} a ${reserva.termino.take(5)}")
-            Text("${reserva.actividad} · ${reserva.grupo} · ${reserva.participantes} participantes")
-            Text("${reserva.estado} · ${reserva.solicitante}")
-            reserva.justificacion?.let { Text("Justificación: $it") }
-            if (permiteDecision) {
-                CampoReserva("Justificación para rechazar", justificacion) { justificacion = it }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { decidir(DecisionReserva(true, null)) }) { Text("Aceptar") }
-                    OutlinedButton(enabled = justificacion.isNotBlank(), onClick = {
-                        decidir(DecisionReserva(false, justificacion.trim()))
-                    }) { Text("Rechazar") }
-                }
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        CampoReserva("Justificación para rechazar", justificacion, habilitado = habilitado) { justificacion = it }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(enabled = habilitado, modifier = Modifier.weight(1f), shape = RoundedCornerShape(12.dp),
+                onClick = { decidir(DecisionReserva(true, null)) }) { Text("Aceptar") }
+            OutlinedButton(enabled = habilitado && justificacion.isNotBlank(), modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp),
+                onClick = { decidir(DecisionReserva(false, justificacion.trim())) }) { Text("Rechazar") }
         }
     }
 }

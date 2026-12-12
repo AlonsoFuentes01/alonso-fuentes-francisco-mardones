@@ -1,12 +1,8 @@
 package com.example.aplicacion_escuela.screens
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -29,7 +25,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 internal data class ResumenDocente(val titulo: String, val detalle: String? = null, val cargando: Boolean = false)
 
@@ -94,97 +89,39 @@ private fun InicioDocente(
     nombre: String, resumen: ResumenDocente, salir: () -> Unit,
     perfil: () -> Unit, abrir: (VistaReservas) -> Unit
 ) {
-    val menu = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    val cerrarMenu = { scope.launch { menu.close() }; Unit }
-    val acciones = listOf(
-        Triple("Inicio", R.drawable.doc_inicio, cerrarMenu),
-        Triple("Solicitudes", R.drawable.doc_lista, { abrir(VistaReservas.MIS_SOLICITUDES) }),
-        Triple("Reservados", R.drawable.doc_calendario, { abrir(VistaReservas.RESERVADOS) }),
-        Triple("Perfil", R.drawable.doc_perfil, perfil)
+    val destinos = listOf(
+        DestinoInicio("Solicitudes", "Mis solicitudes", R.drawable.doc_lista, { abrir(VistaReservas.MIS_SOLICITUDES) }),
+        DestinoInicio("Reservados", "Espacios reservados", R.drawable.doc_calendario, { abrir(VistaReservas.RESERVADOS) })
     )
-    MaterialTheme(colorScheme = coloresAcceso) {
-        ModalNavigationDrawer(drawerState = menu, drawerContent = {
-            ModalDrawerSheet(modifier = Modifier.widthIn(max = 320.dp), drawerContainerColor = Color.White,
-                windowInsets = WindowInsets(0)) {
-                Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                    Row(Modifier.fillMaxWidth().background(coloresAcceso.primary).padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Image(painterResource(R.drawable.logo_marcela_paz), "Escuela Escritora Marcela Paz",
-                            Modifier.size(56.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(4.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(nombre, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("Cuenta docente", color = Color.White)
-                        }
-                        IconButton(onClick = cerrarMenu) { Text("×", color = Color.White, style = MaterialTheme.typography.headlineMedium) }
+    MarcoInicio(nombre, "Cuenta docente", destinos, salir, perfil) {
+        Text("Próxima reserva", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Column(Modifier.fillMaxWidth().background(coloresAcceso.secondaryContainer, RoundedCornerShape(18.dp))
+            .padding(horizontal = 18.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (resumen.cargando) CircularProgressIndicator(Modifier.size(32.dp))
+            else Icon(painterResource(R.drawable.doc_calendario), null, Modifier.size(46.dp), tint = coloresAcceso.primary)
+            Text(resumen.titulo, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+            resumen.detalle?.let { Text(it, textAlign = TextAlign.Center) }
+        }
+        Button(onClick = { abrir(VistaReservas.SOLICITAR) },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp)) {
+            Text("+", style = MaterialTheme.typography.titleLarge)
+            Spacer(Modifier.width(10.dp))
+            Text("Solicitar reserva", style = MaterialTheme.typography.titleMedium)
+        }
+        listOf(VistaReservas.MIS_SOLICITUDES to R.drawable.doc_lista,
+            VistaReservas.RESERVADOS to R.drawable.doc_calendario).forEach { (vista, icono) ->
+            OutlinedCard(onClick = { abrir(vista) }, colors = CardDefaults.outlinedCardColors(containerColor = Color.White)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.background(coloresAcceso.surfaceVariant, RoundedCornerShape(8.dp)).padding(8.dp)) {
+                        IconoDocente(icono)
                     }
-                    Spacer(Modifier.height(16.dp))
-                    acciones.forEachIndexed { i, (etiqueta, icono, accion) ->
-                        val texto = when (i) { 1 -> "Mis solicitudes"; 2 -> "Espacios reservados"; 3 -> "Gestionar perfil"; else -> etiqueta }
-                        NavigationDrawerItem(label = { Text(texto) }, icon = { IconoDocente(icono) },
-                            selected = i == 0, onClick = { scope.launch { menu.close(); accion() } },
-                            modifier = Modifier.padding(horizontal = 12.dp))
-                    }
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = salir, modifier = Modifier.padding(16.dp)) {
-                        Text("Cerrar sesión", color = coloresAcceso.error)
-                    }
-                }
-            }
-        }) {
-            Scaffold(containerColor = Color.White, contentWindowInsets = WindowInsets(0),
-                topBar = {
-                    Row(Modifier.fillMaxWidth().background(coloresAcceso.primary,
-                        RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)).padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { scope.launch { menu.open() } }) {
-                            Icon(painterResource(R.drawable.doc_menu), "Abrir menú", tint = Color.White)
-                        }
-                        Text("¡Hola, $nombre!", Modifier.weight(1f).padding(end = 12.dp), textAlign = TextAlign.End,
-                            color = Color.White, style = MaterialTheme.typography.titleLarge)
-                    }
-                }, bottomBar = {
-                    NavigationBar(containerColor = Color.White, windowInsets = WindowInsets(0)) {
-                        acciones.forEachIndexed { i, (texto, icono, accion) ->
-                            NavigationBarItem(selected = i == 0, onClick = accion,
-                                icon = { IconoDocente(icono) }, label = { Text(texto, maxLines = 1) })
-                        }
-                    }
-                }) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Próxima reserva", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Column(Modifier.fillMaxWidth().background(coloresAcceso.secondaryContainer, RoundedCornerShape(18.dp))
-                        .padding(horizontal = 18.dp, vertical = 24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (resumen.cargando) CircularProgressIndicator(Modifier.size(32.dp))
-                        else Icon(painterResource(R.drawable.doc_calendario), null, Modifier.size(46.dp), tint = coloresAcceso.primary)
-                        Text(resumen.titulo, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-                        resumen.detalle?.let { Text(it, textAlign = TextAlign.Center) }
-                    }
-                    Button(onClick = { abrir(VistaReservas.SOLICITAR) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp)) {
-                        Text("+", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Solicitar reserva", style = MaterialTheme.typography.titleMedium)
-                    }
-                    listOf(VistaReservas.MIS_SOLICITUDES to R.drawable.doc_lista,
-                        VistaReservas.RESERVADOS to R.drawable.doc_calendario).forEach { (vista, icono) ->
-                        OutlinedCard(onClick = { abrir(vista) }, colors = CardDefaults.outlinedCardColors(containerColor = Color.White)) {
-                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.background(coloresAcceso.surfaceVariant, RoundedCornerShape(8.dp)).padding(8.dp)) {
-                                    IconoDocente(icono)
-                                }
-                                Text(vista.titulo, Modifier.weight(1f).padding(horizontal = 12.dp),
-                                    style = MaterialTheme.typography.titleMedium)
-                                Text("›", style = MaterialTheme.typography.headlineSmall)
-                            }
-                        }
-                    }
+                    Text(vista.titulo, Modifier.weight(1f).padding(horizontal = 12.dp),
+                        style = MaterialTheme.typography.titleMedium)
+                    Text("›", style = MaterialTheme.typography.headlineSmall)
                 }
             }
         }
-        BackHandler(menu.isOpen) { cerrarMenu() }
     }
 }
 
