@@ -93,7 +93,7 @@ fun HomeScreen(sesion: SesionApp, servicio: EstadoUsuariosApi, onContinue: () ->
                         horizontalAlignment = Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        LaurelBienvenida()
+                        DetalleLaurel()
                         Button(onClick = onContinue, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                             shape = RoundedCornerShape(10.dp)) { Text("Ir al inicio") }
                     }
@@ -104,7 +104,7 @@ fun HomeScreen(sesion: SesionApp, servicio: EstadoUsuariosApi, onContinue: () ->
 }
 
 @Composable
-private fun LaurelBienvenida() {
+internal fun DetalleLaurel() {
     Canvas(Modifier.size(width = 58.dp, height = 40.dp)) {
         val u = size.width / 58f
         val color = Color(0xFFD3E9E4)

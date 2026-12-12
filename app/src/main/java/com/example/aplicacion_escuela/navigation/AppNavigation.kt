@@ -40,7 +40,7 @@ fun AppNavigation() {
                     if (inspector) {
                         AdminHomeScreen(activa.usuario, salir, { nav.navigate(it.ruta) }, perfil)
                     } else {
-                        DocenteHomeScreen(activa.usuario.substringBefore('@'), salir, perfil) { vista ->
+                        DocenteHomeScreen(activa.usuario.substringBefore('@'), api.reservas, token, salir, perfil) { vista ->
                             nav.navigate(vista.ruta)
                         }
                     }
