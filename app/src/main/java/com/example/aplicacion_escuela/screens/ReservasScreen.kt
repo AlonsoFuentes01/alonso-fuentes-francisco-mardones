@@ -3,6 +3,10 @@ package com.example.aplicacion_escuela.screens
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import com.example.aplicacion_escuela.R
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -166,109 +170,108 @@ fun ReservasScreen(
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text(vista.titulo, style = MaterialTheme.typography.headlineMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onClick = onVolver) { Text("Volver") }
-            OutlinedButton(enabled = !ocupado, onClick = { operar { actualizar(); sincronizarPendiente() } }) { Text("Actualizar") }
-        }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        aviso?.let { Text(it) }
-        if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (vista == VistaReservas.SOLICITAR) {
-            Text("Condiciones para el huerto · Open-Meteo")
-            Text(clima)
-            avisoBorrador?.let { Text(it) }
-            val inicial = borrador
-            if (estadoLocal == "EN_COLA") {
-                Text("Solicitud guardada en este dispositivo. Se enviará cuando vuelva la conexión mientras estés en esta pantalla.")
-            }
-            if (estadoLocal == "SIN_CONFIRMAR" && aviso == null) {
-                Text("El envío pudo haber llegado al servidor. Revisa Mis solicitudes antes de volver a enviarlo.")
-                TextButton(enabled = !ocupado, onClick = {
-                    operar {
-                        val almacenamiento = requireNotNull(dao)
-                        val local = almacenamiento.buscar(cuenta)
-                        if (local != null) {
-                            val editable = local.copy(estadoLocal = "BORRADOR")
-                            almacenamiento.guardar(editable)
-                            borrador = editable
-                            estadoLocal = "BORRADOR"
+    MaterialTheme(colorScheme = if (vista.inspector) MaterialTheme.colorScheme else coloresAcceso) {
+        MarcoReservas(vista, ocupado, onVolver, actualizar = { operar { actualizar(); sincronizarPendiente() } }) {
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            aviso?.let { Text(it) }
+            if (ocupado) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (vista == VistaReservas.SOLICITAR) {
+                ClimaHuerto(clima)
+                avisoBorrador?.let { Text(it) }
+                val inicial = borrador
+                if (estadoLocal == "EN_COLA") {
+                    Text("Solicitud guardada en este dispositivo. Se enviará cuando vuelva la conexión mientras estés en esta pantalla.")
+                }
+                if (estadoLocal == "SIN_CONFIRMAR" && aviso == null) {
+                    Text("El envío pudo haber llegado al servidor. Revisa Mis solicitudes antes de volver a enviarlo.")
+                    TextButton(enabled = !ocupado, onClick = {
+                        operar {
+                            val almacenamiento = requireNotNull(dao)
+                            val local = almacenamiento.buscar(cuenta)
+                            if (local != null) {
+                                val editable = local.copy(estadoLocal = "BORRADOR")
+                                almacenamiento.guardar(editable)
+                                borrador = editable
+                                estadoLocal = "BORRADOR"
+                            }
+                        }
+                    }) { Text("Volver a editar el borrador") }
+                }
+                if (dao != null && inicial != null && aviso == null && estadoLocal == "BORRADOR") {
+                    FormularioReserva(
+                        espacios = espacios,
+                        ocupado = ocupado,
+                        guardandoBorrador = guardandoBorrador,
+                        borrador = inicial,
+                        consultarOcupados = { id, fecha -> api.ocupados(tokenRemoto(), id, fecha) },
+                        guardarBorrador = { campos ->
+                            if (!guardandoBorrador && !ocupado) {
+                                guardandoBorrador = true
+                                avisoBorrador = null
+                                scope.launch {
+                                    try {
+                                        dao.guardar(campos)
+                                        avisoBorrador = "Borrador guardado en este dispositivo."
+                                    } catch (cancelacion: CancellationException) {
+                                        throw cancelacion
+                                    } catch (_: Exception) {
+                                        avisoBorrador = "No se pudo guardar el borrador."
+                                    } finally {
+                                        guardandoBorrador = false
+                                    }
+                                }
+                            }
+                        }
+                    ) { solicitud ->
+                        confirmacion = "¿Enviar esta solicitud de reserva?" to {
+                            val local = BorradorReserva(
+                                cuenta, solicitud.espacioId, solicitud.fecha, solicitud.inicio,
+                                solicitud.termino, solicitud.actividad, solicitud.grupo,
+                                solicitud.participantes.toString(), estadoLocal = "EN_COLA"
+                            )
+                            dao.guardar(local)
+                            estadoLocal = "EN_COLA"
+                            enviarPendiente(local)
                         }
                     }
-                }) { Text("Volver a editar el borrador") }
-            }
-            if (dao != null && inicial != null && aviso == null && estadoLocal == "BORRADOR") {
-                FormularioReserva(
-                    espacios = espacios,
-                    ocupado = ocupado,
-                    guardandoBorrador = guardandoBorrador,
-                    borrador = inicial,
-                    consultarOcupados = { id, fecha -> api.ocupados(tokenRemoto(), id, fecha) },
-                    guardarBorrador = { campos ->
-                        if (!guardandoBorrador && !ocupado) {
-                            guardandoBorrador = true
-                            avisoBorrador = null
-                            scope.launch {
-                                try {
-                                    dao.guardar(campos)
-                                    avisoBorrador = "Borrador guardado en este dispositivo."
-                                } catch (cancelacion: CancellationException) {
-                                    throw cancelacion
-                                } catch (_: Exception) {
-                                    avisoBorrador = "No se pudo guardar el borrador."
-                                } finally {
-                                    guardandoBorrador = false
+                }
+            } else {
+                val filtradas = reservas.filter { vista.estado == null || it.estado == vista.estado }
+                val agenda = vista == VistaReservas.RESERVADOS
+                val visibles = if (agenda) filtradas.sortedWith(compareBy({ it.fecha }, { it.inicio }, { it.id })) else filtradas
+                if (visibles.isEmpty() && !ocupado && error == null) Text(if (agenda) "Aún no tienes espacios reservados." else "No hay solicitudes en esta vista.")
+                visibles.forEach { reserva ->
+                    key(reserva.id) {
+                        val espacio = espacios.find { it.id == reserva.espacioId }?.nombre ?: "Espacio ${reserva.espacioId}"
+                        if (!vista.inspector) {
+                            TarjetaDocente(reserva, espacio, agenda)
+                        } else {
+                            TarjetaReserva(reserva, espacio, vista == VistaReservas.PENDIENTES && !ocupado) { decision ->
+                                val pregunta = if (decision.aceptada) "¿Aceptar la solicitud?" else "¿Rechazar la solicitud?"
+                                confirmacion = pregunta to {
+                                    val resuelta = api.resolver(tokenRemoto(), reserva.id, decision)
+                                    reservas = reservas.map { if (it.id == resuelta.id) resuelta else it }
                                 }
                             }
                         }
                     }
-                ) { solicitud ->
-                    confirmacion = "¿Enviar esta solicitud de reserva?" to {
-                        val local = BorradorReserva(
-                            cuenta, solicitud.espacioId, solicitud.fecha, solicitud.inicio,
-                            solicitud.termino, solicitud.actividad, solicitud.grupo,
-                            solicitud.participantes.toString(), estadoLocal = "EN_COLA"
-                        )
-                        dao.guardar(local)
-                        estadoLocal = "EN_COLA"
-                        enviarPendiente(local)
-                    }
-                }
-            }
-        } else {
-            val visibles = reservas.filter { vista.estado == null || it.estado == vista.estado }
-            if (visibles.isEmpty() && !ocupado && error == null) Text("No hay solicitudes en esta vista.")
-            visibles.forEach { reserva ->
-                key(reserva.id) {
-                    val espacio = espacios.find { it.id == reserva.espacioId }?.nombre ?: "Espacio ${reserva.espacioId}"
-                    TarjetaReserva(reserva, espacio, vista == VistaReservas.PENDIENTES && !ocupado) { decision ->
-                        val pregunta = if (decision.aceptada) "¿Aceptar la solicitud?" else "¿Rechazar la solicitud?"
-                        confirmacion = pregunta to {
-                            val resuelta = api.resolver(tokenRemoto(), reserva.id, decision)
-                            reservas = reservas.map { if (it.id == resuelta.id) resuelta else it }
-                        }
-                    }
                 }
             }
         }
-    }
 
-    confirmacion?.let { (pregunta, accion) ->
-        AlertDialog(
-            onDismissRequest = { confirmacion = null },
-            title = { Text(pregunta) },
-            confirmButton = {
-                Button(onClick = {
-                    confirmacion = null
-                    operar(accion)
-                }) { Text("Confirmar") }
-            },
-            dismissButton = { TextButton(onClick = { confirmacion = null }) { Text("Volver") } }
-        )
+        confirmacion?.let { (pregunta, accion) ->
+            AlertDialog(
+                onDismissRequest = { confirmacion = null },
+                title = { Text(pregunta) },
+                confirmButton = {
+                    Button(onClick = {
+                        confirmacion = null
+                        operar(accion)
+                    }) { Text("Confirmar") }
+                },
+                dismissButton = { TextButton(onClick = { confirmacion = null }) { Text("Volver") } }
+            )
+        }
     }
 }
 
@@ -299,9 +302,10 @@ private fun FormularioReserva(
     val consultaActual = rememberUpdatedState(consulta)
     var disponibilidad by remember(consulta) { mutableStateOf<String?>(null) }
 
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = coloresAcceso.surfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Espacio y horario", style = MaterialTheme.typography.titleMedium)
+            Text("Espacio y horario", color = coloresAcceso.primary, style = MaterialTheme.typography.titleMedium)
             Box {
                 SelectorReserva(
                     etiqueta = "Espacio",
@@ -386,18 +390,19 @@ private fun FormularioReserva(
         }
     }
 
-    Card(Modifier.fillMaxWidth()) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = coloresAcceso.surfaceVariant)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Datos de la reserva", style = MaterialTheme.typography.titleMedium)
-            CampoReserva("Actividad", campos.actividad, errores[CampoSolicitud.ACTIVIDAD], editable) {
+            Text("Datos de la reserva", color = coloresAcceso.primary, style = MaterialTheme.typography.titleMedium)
+            CampoReserva("Actividad", campos.actividad, errores[CampoSolicitud.ACTIVIDAD], editable, colores = coloresDatosReserva()) {
                 campos = campos.copy(actividad = it)
             }
-            CampoReserva("Curso o grupo", campos.grupo, errores[CampoSolicitud.GRUPO], editable) {
+            CampoReserva("Curso o grupo", campos.grupo, errores[CampoSolicitud.GRUPO], editable, colores = coloresDatosReserva()) {
                 campos = campos.copy(grupo = it)
             }
             CampoReserva(
                 "Participantes", campos.asistentes, errores[CampoSolicitud.ASISTENTES], editable,
-                KeyboardType.Number
+                KeyboardType.Number, colores = coloresDatosReserva()
             ) { campos = campos.copy(asistentes = it) }
         }
     }
@@ -409,13 +414,13 @@ private fun FormularioReserva(
             val hoyActual = LocalDate.now(zona)
             validarSolicitud(campos, espacio, hoyActual).solicitud?.let(enviar)
         },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) { Text("Enviar solicitud") }
 
     OutlinedButton(
         enabled = editable,
         onClick = { guardarBorrador(campos) },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     ) { Text(if (guardandoBorrador) "Guardando…" else "Guardar borrador") }
 }
 
@@ -433,8 +438,13 @@ private fun SelectorReserva(
         OutlinedButton(
             onClick = onClick,
             enabled = habilitado,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(valor ?: "Seleccionar") }
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
+        ) {
+            Text(valor ?: "Seleccionar", Modifier.weight(1f))
+            Icon(painterResource(R.drawable.reserva_desplegar), null, Modifier.size(16.dp))
+        }
         error?.let {
             Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         }
@@ -470,17 +480,25 @@ private fun TarjetaReserva(
 }
 
 @Composable
+private fun coloresDatosReserva() = OutlinedTextFieldDefaults.colors(
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = Color.White
+)
+
+@Composable
 internal fun CampoReserva(
     etiqueta: String,
     valor: String,
     error: String? = null,
     habilitado: Boolean = true,
     teclado: KeyboardType = KeyboardType.Text,
+    colores: TextFieldColors = OutlinedTextFieldDefaults.colors(),
     cambiar: (String) -> Unit
 ) {
     OutlinedTextField(
         value = valor,
         onValueChange = cambiar,
+        colors = colores,
         label = { Text(etiqueta) },
         isError = error != null,
         supportingText = error?.let { mensaje -> { Text(mensaje) } },
