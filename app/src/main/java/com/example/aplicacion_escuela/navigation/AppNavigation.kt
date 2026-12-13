@@ -8,6 +8,11 @@ import androidx.navigation.compose.rememberNavController
 import com.example.aplicacion_escuela.R
 import com.example.aplicacion_escuela.data.*
 import com.example.aplicacion_escuela.screens.*
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 
 @Composable
 fun AppNavigation() {
@@ -45,12 +50,40 @@ fun AppNavigation() {
                 }
 
                 composable("home") {
+                    val novedades = recordarNovedades(activa.identificador, inspector)
+                    val abrirVista: (VistaReservas) -> Unit = { vista ->
+                        novedades.marcarVista(vista)
+                        nav.navigate(vista.ruta)
+                    }
                     if (inspector) {
-                        AdminHomeScreen(activa.usuario, salir, { nav.navigate(it.ruta) }, perfil)
-                    } else {
-                        DocenteHomeScreen(activa.nombreVisible, api.reservas, token, salir, perfil) { vista ->
-                            nav.navigate(vista.ruta)
+                        val ciclo = LocalLifecycleOwner.current.lifecycle
+                        LaunchedEffect(ciclo, token, novedades) {
+                            if (token != null) {
+                                ciclo.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                    while (true) {
+                                        try {
+                                            novedades.actualizar(api.reservas.consultar(token))
+                                        } catch (cancelacion: CancellationException) {
+                                            throw cancelacion
+                                        } catch (_: Exception) {
+                                            // Conserva el último conteo si falla la actualización.
+                                        }
+                                        delay(60_000)
+                                    }
+                                }
+                            }
                         }
+                        AdminHomeScreen(
+                            activa.usuario, salir, abrirVista, perfil,
+                            pendientesNuevas = novedades.cantidades[VistaReservas.PENDIENTES] ?: 0
+                        )
+                    } else {
+                        DocenteHomeScreen(
+                            activa.nombreVisible, api.reservas, token, salir, perfil,
+                            novedades = novedades.cantidades,
+                            onReservasActualizadas = novedades::actualizar,
+                            onAbrirVista = abrirVista
+                        )
                     }
                 }
 

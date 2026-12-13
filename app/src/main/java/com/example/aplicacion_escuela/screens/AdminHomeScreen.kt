@@ -18,7 +18,8 @@ fun AdminHomeScreen(
     name: String,
     onLogout: () -> Unit,
     onAbrirVista: (VistaReservas) -> Unit,
-    onGestionarPerfil: () -> Unit
+    onGestionarPerfil: () -> Unit,
+    pendientesNuevas: Int = 0
 ) {
     val destinos = listOf(
         DestinoInicio("Pendientes", VistaReservas.PENDIENTES.titulo, R.drawable.doc_lista, { onAbrirVista(VistaReservas.PENDIENTES) }),
@@ -32,23 +33,26 @@ fun AdminHomeScreen(
         FachadaInicio {
             destinos.forEachIndexed { indice, destino ->
                 val principal = indice == 0
-                Card(onClick = destino.abrir, modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (principal) coloresAcceso.primary else coloresAcceso.secondaryContainer,
-                        contentColor = if (principal) Color.White else coloresAcceso.onSurface
-                    )) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (principal) 24.dp else 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.background(coloresAcceso.surfaceVariant, RoundedCornerShape(12.dp)).padding(12.dp)) {
-                            Icon(painterResource(destino.icono), null, tint = coloresAcceso.primary)
+                Box(Modifier.fillMaxWidth()) {
+                    Card(onClick = destino.abrir, modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (principal) coloresAcceso.primary else coloresAcceso.secondaryContainer,
+                            contentColor = if (principal) Color.White else coloresAcceso.onSurface
+                        )) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = if (principal) 24.dp else 16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.background(coloresAcceso.surfaceVariant, RoundedCornerShape(12.dp)).padding(12.dp)) {
+                                Icon(painterResource(destino.icono), null, tint = coloresAcceso.primary)
+                            }
+                            Column(Modifier.weight(1f)) {
+                                Text(destino.titulo, style = if (principal) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
+                                if (principal) Text("Revisar solicitudes", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Text("›", style = MaterialTheme.typography.headlineSmall)
                         }
-                        Column(Modifier.weight(1f)) {
-                            Text(destino.titulo, style = if (principal) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium)
-                            if (principal) Text("Revisar solicitudes", style = MaterialTheme.typography.bodyMedium)
-                        }
-                        Text("›", style = MaterialTheme.typography.headlineSmall)
                     }
+                    if (principal) InsigniaNovedades(pendientesNuevas)
                 }
             }
         }

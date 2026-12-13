@@ -42,10 +42,15 @@ private val sinReservas = ResumenDocente("Aún no tienes espacios reservados")
 @Composable
 fun DocenteHomeScreen(
     name: String, api: ReservasApi, token: String?,
-    onLogout: () -> Unit, onGestionarPerfil: () -> Unit, onAbrirVista: (VistaReservas) -> Unit
+    onLogout: () -> Unit,
+    onGestionarPerfil: () -> Unit,
+    novedades: Map<VistaReservas, Int> = emptyMap(),
+    onReservasActualizadas: (List<DetalleReserva>) -> Unit = {},
+    onAbrirVista: (VistaReservas) -> Unit
 ) {
     var resumen by remember(token) { mutableStateOf(ResumenDocente("Consultando reservas…", cargando = true)) }
     val ciclo = LocalLifecycleOwner.current.lifecycle
+    val publicarReservas by rememberUpdatedState(onReservasActualizadas)
     LaunchedEffect(api, ciclo, token) {
         if (token == null) {
             resumen = ResumenDocente("Sesión local", "Inicia sesión con conexión para consultar tus reservas.")
@@ -55,6 +60,7 @@ fun DocenteHomeScreen(
             while (true) {
                 resumen = try {
                     val reservas = api.consultar(token)
+                    publicarReservas(reservas)
                     val proxima = proximaSolicitud(reservas, LocalDateTime.now(ZoneId.of("America/Santiago")))
                     when {
                         proxima == null -> sinReservas
@@ -76,7 +82,7 @@ fun DocenteHomeScreen(
             }
         }
     }
-    InicioDocente(name, resumen, onLogout, onGestionarPerfil, onAbrirVista)
+    InicioDocente(name, resumen, onLogout, onGestionarPerfil, onAbrirVista, novedades)
 }
 
 @Composable
@@ -87,7 +93,8 @@ private fun IconoDocente(recurso: Int, descripcion: String? = null, modifier: Mo
 @Composable
 private fun InicioDocente(
     nombre: String, resumen: ResumenDocente, salir: () -> Unit,
-    perfil: () -> Unit, abrir: (VistaReservas) -> Unit
+    perfil: () -> Unit, abrir: (VistaReservas) -> Unit,
+    novedades: Map<VistaReservas, Int> = emptyMap()
 ) {
     val destinos = listOf(
         DestinoInicio("Solicitudes", "Mis solicitudes", R.drawable.doc_lista, { abrir(VistaReservas.MIS_SOLICITUDES) }),
@@ -134,19 +141,22 @@ private fun InicioDocente(
         }
         listOf(VistaReservas.MIS_SOLICITUDES to R.drawable.doc_lista,
             VistaReservas.RESERVADOS to R.drawable.doc_calendario).forEach { (vista, icono) ->
-            OutlinedCard(
-                onClick = { abrir(vista) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                colors = CardDefaults.outlinedCardColors(containerColor = Color.White)
-            ) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.background(coloresAcceso.surfaceVariant, RoundedCornerShape(8.dp)).padding(8.dp)) {
-                        IconoDocente(icono)
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                OutlinedCard(
+                    onClick = { abrir(vista) },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.outlinedCardColors(containerColor = Color.White)
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.background(coloresAcceso.surfaceVariant, RoundedCornerShape(8.dp)).padding(8.dp)) {
+                            IconoDocente(icono)
+                        }
+                        Text(vista.titulo, Modifier.weight(1f).padding(horizontal = 12.dp),
+                            style = MaterialTheme.typography.titleMedium)
+                        Text("›", style = MaterialTheme.typography.headlineSmall)
                     }
-                    Text(vista.titulo, Modifier.weight(1f).padding(horizontal = 12.dp),
-                        style = MaterialTheme.typography.titleMedium)
-                    Text("›", style = MaterialTheme.typography.headlineSmall)
                 }
+                InsigniaNovedades(novedades[vista] ?: 0)
             }
         }
     }
