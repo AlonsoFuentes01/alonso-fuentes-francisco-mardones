@@ -10,7 +10,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.aplicacion_escuela.data.*
+import com.example.aplicacion_escuela.data.AccesoLocal
+import com.example.aplicacion_escuela.data.CredencialesReserva
+import com.example.aplicacion_escuela.data.SesionApp
+import com.example.aplicacion_escuela.data.mensajeErrorReserva
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -26,28 +29,35 @@ fun LoginForm(api: AccesoLocal, usuarioInicial: String, onLoggedIn: (SesionApp) 
         OutlinedTextField(
             value = usuario,
             onValueChange = { usuario = it },
-            label = { Text("Correo institucional o usuario") },
+            label = { Text("Correo docente o usuario de Inspectoría") },
             colors = coloresCampoAcceso(),
             shape = RoundedCornerShape(10.dp),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+
         OutlinedTextField(
             value = clave,
-            colors = coloresCampoAcceso(),
-            shape = RoundedCornerShape(10.dp),
             onValueChange = { clave = it },
             label = { Text("Contraseña") },
+            colors = coloresCampoAcceso(),
+            shape = RoundedCornerShape(10.dp),
             visualTransformation = PasswordVisualTransformation(),
             singleLine = true,
             modifier = Modifier.fillMaxWidth()
         )
+
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
         Button(
-            colors = if (ocupado) ButtonDefaults.buttonColors(
-                disabledContainerColor = MaterialTheme.colorScheme.primary,
-                disabledContentColor = MaterialTheme.colorScheme.onPrimary
-            ) else ButtonDefaults.buttonColors(),
+            colors = if (ocupado) {
+                ButtonDefaults.buttonColors(
+                    disabledContainerColor = MaterialTheme.colorScheme.primary,
+                    disabledContentColor = MaterialTheme.colorScheme.onPrimary
+                )
+            } else {
+                ButtonDefaults.buttonColors()
+            },
             enabled = !ocupado && usuario.isNotBlank() && clave.isNotBlank(),
             onClick = {
                 ocupado = true
@@ -66,6 +76,8 @@ fun LoginForm(api: AccesoLocal, usuarioInicial: String, onLoggedIn: (SesionApp) 
             },
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             shape = RoundedCornerShape(10.dp)
-        ) { ContenidoBotonAcceso(ocupado, "Iniciar sesión", "Ingresando…") }
+        ) {
+            ContenidoBotonAcceso(ocupado, "Iniciar sesión", "Ingresando…")
+        }
     }
 }

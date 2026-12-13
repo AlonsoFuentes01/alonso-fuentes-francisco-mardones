@@ -13,10 +13,16 @@ import com.example.aplicacion_escuela.screens.*
 fun AppNavigation() {
     val contexto = LocalContext.current
     val api = remember {
-        ReservasApiClient(contexto.getString(R.string.usuarios_url), contexto.getString(R.string.reservas_url))
+        ReservasApiClient(
+            contexto.getString(R.string.usuarios_url),
+            contexto.getString(R.string.reservas_url)
+        )
     }
-    val acceso = remember(api) { AccesoLocal(api.sesiones, ReservasDatabase.obtener(contexto).cuentas()) }
+    val acceso = remember(api) {
+        AccesoLocal(api.sesiones, ReservasDatabase.obtener(contexto).cuentas())
+    }
     var sesion by remember { mutableStateOf<SesionApp?>(null) }
+
     // Al perder la sesión en memoria también se descarta la pila de pantallas privadas.
     val activa = sesion
     key(activa) {
@@ -31,28 +37,35 @@ fun AppNavigation() {
                 val inspector = activa.rol == "INSPECTOR"
                 val perfil = { nav.navigate("perfil") }
                 val salir = { sesion = null }
+
                 composable("welcome") {
                     HomeScreen(activa, api.estado) {
                         nav.navigate("home") { popUpTo("welcome") { inclusive = true } }
                     }
                 }
+
                 composable("home") {
                     if (inspector) {
                         AdminHomeScreen(activa.usuario, salir, { nav.navigate(it.ruta) }, perfil)
                     } else {
-                        DocenteHomeScreen(activa.usuario.substringBefore('@'), api.reservas, token, salir, perfil) { vista ->
+                        DocenteHomeScreen(activa.nombreVisible, api.reservas, token, salir, perfil) { vista ->
                             nav.navigate(vista.ruta)
                         }
                     }
                 }
+
                 VistaReservas.entries.filter { it.inspector == inspector }.forEach { vista ->
                     composable(vista.ruta) {
                         ReservasScreen(
-                            api.reservas, token, vista, if (activa.pendiente) "pendiente:" + activa.usuario else activa.usuario,
+                            api.reservas,
+                            token,
+                            vista,
+                            if (activa.pendiente) "pendiente:" + activa.usuario else activa.usuario,
                             onVolver = { nav.popBackStack() }
                         )
                     }
                 }
+
                 composable("perfil") {
                     GestionarPerfilScreen(
                         onChangePassword = { actual, nueva ->

@@ -1,16 +1,26 @@
 package com.example.aplicacion_escuela.data
 
+import java.io.IOException
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
+import retrofit2.HttpException
+import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
-import retrofit2.HttpException
-import java.io.IOException
 
-data class AccesoReserva(val token: String, val usuario: String, val rol: String)
+data class AccesoReserva(
+    val token: String,
+    val usuario: String,
+    val rol: String,
+    val nombre: String? = null
+)
+
 data class CambioClaveReserva(val actual: String, val nueva: String)
 data class CredencialesReserva(val usuario: String, val clave: String)
 data class HorarioReserva(val inicio: String, val termino: String)
 data class EspacioReserva(val id: Long, val nombre: String, val capacidad: Int)
+
 data class SolicitudReserva(
     val espacioId: Long,
     val fecha: String,
@@ -20,6 +30,7 @@ data class SolicitudReserva(
     val grupo: String,
     val participantes: Int
 )
+
 data class DetalleReserva(
     val id: Long,
     val espacioId: Long,
@@ -33,19 +44,25 @@ data class DetalleReserva(
     val estado: String,
     val justificacion: String?
 )
+
 data class DecisionReserva(val aceptada: Boolean, val justificacion: String?)
 
 interface SesionesReservaApi {
     @Multipart
     @POST("api/sesiones/registro")
     suspend fun registrar(
-        @Part("usuario") usuario: okhttp3.RequestBody,
-        @Part("clave") clave: okhttp3.RequestBody,
-        @Part documento: okhttp3.MultipartBody.Part
+        @Part("usuario") usuario: RequestBody,
+        @Part("clave") clave: RequestBody,
+        @Part documento: MultipartBody.Part,
+        @Part("nombre") nombre: RequestBody? = null
     )
 
     @POST("api/sesiones/actual/clave")
-    suspend fun cambiarClave(@Header("Authorization") token: String, @Body datos: CambioClaveReserva)
+    suspend fun cambiarClave(
+        @Header("Authorization") token: String,
+        @Body datos: CambioClaveReserva
+    )
+
     @POST("api/sesiones")
     suspend fun iniciar(@Body datos: CredencialesReserva): AccesoReserva
 }
@@ -80,7 +97,7 @@ interface ReservasApi {
 
 interface EstadoUsuariosApi {
     @GET("api/sesiones/actual")
-    suspend fun comprobar(): retrofit2.Response<Void>
+    suspend fun comprobar(): Response<Void>
 }
 
 class ReservasApiClient(usuariosUrl: String, reservasUrl: String) {
