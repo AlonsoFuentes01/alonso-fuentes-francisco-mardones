@@ -32,6 +32,7 @@ fun AppNavigation() {
     val activa = sesion
     key(activa?.identificador, activa?.token) {
         val nav = rememberNavController()
+        var seleccionCalendario by remember { mutableStateOf<SeleccionCalendario?>(null) }
         NavHost(nav, startDestination = if (activa == null) "auth" else "welcome") {
             if (activa == null) {
                 composable("auth") {
@@ -52,30 +53,41 @@ fun AppNavigation() {
                 composable("home") {
                     val novedades = recordarNovedades(activa.identificador, inspector)
                     val abrirVista: (VistaReservas) -> Unit = { vista ->
+                        if (vista == VistaReservas.SOLICITAR) seleccionCalendario = null
                         novedades.marcarVista(vista)
                         nav.navigate(vista.ruta)
                     }
-                    if (inspector) {
-                        val ciclo = LocalLifecycleOwner.current.lifecycle
-                        LaunchedEffect(ciclo, token, novedades) {
-                            if (token != null) {
-                                ciclo.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                    while (true) {
+                    val ciclo = LocalLifecycleOwner.current.lifecycle
+                    LaunchedEffect(ciclo, token, novedades) {
+                        if (token != null) {
+                            ciclo.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                while (true) {
+                                    try {
+                                        novedades.actualizarQuejas(api.reservas.quejas(token))
+                                    } catch (cancelacion: CancellationException) {
+                                        throw cancelacion
+                                    } catch (_: Exception) {
+                                        // Conserva el último conteo si falla la actualización.
+                                    }
+                                    if (inspector) {
                                         try {
                                             novedades.actualizar(api.reservas.consultar(token))
                                         } catch (cancelacion: CancellationException) {
                                             throw cancelacion
                                         } catch (_: Exception) {
-                                            // Conserva el último conteo si falla la actualización.
+                                            // Conserva el último conteo.
                                         }
-                                        delay(60_000)
                                     }
+                                    delay(60_000)
                                 }
                             }
                         }
+                    }
+                    if (inspector) {
                         AdminHomeScreen(
                             activa.usuario, salir, abrirVista, perfil,
-                            pendientesNuevas = novedades.cantidades[VistaReservas.PENDIENTES] ?: 0
+                            pendientesNuevas = novedades.cantidades[VistaReservas.PENDIENTES] ?: 0,
+                            quejasNuevas = novedades.cantidades[VistaReservas.QUEJAS_INSPECTOR] ?: 0
                         )
                     } else {
                         DocenteHomeScreen(
@@ -89,12 +101,24 @@ fun AppNavigation() {
 
                 VistaReservas.entries.filter { it.inspector == inspector }.forEach { vista ->
                     composable(vista.ruta) {
-                        ReservasScreen(
+                        if (vista == VistaReservas.CALENDARIO) {
+                            CalendarioScreen(
+                                api.reservas, token,
+                                onVolver = { nav.popBackStack() },
+                                onSeleccion = { seleccion ->
+                                    seleccionCalendario = seleccion
+                                    nav.navigate(VistaReservas.SOLICITAR.ruta)
+                                }
+                            )
+                        } else if (vista == VistaReservas.QUEJAS_DOCENTE || vista == VistaReservas.QUEJAS_INSPECTOR) {
+                            QuejasScreen(api.reservas, token, inspector, onVolver = { nav.popBackStack() })
+                        } else ReservasScreen(
                             api.reservas,
                             token,
                             vista,
                             if (activa.pendiente) "pendiente:" + activa.usuario else activa.usuario,
-                            onVolver = { nav.popBackStack() }
+                            onVolver = { nav.popBackStack() },
+                            seleccionCalendario = seleccionCalendario.takeIf { vista == VistaReservas.SOLICITAR }
                         )
                     }
                 }

@@ -97,7 +97,7 @@ private fun InicioDocente(
     novedades: Map<VistaReservas, Int> = emptyMap()
 ) {
     val destinos = listOf(
-        DestinoInicio("Solicitudes", "Mis solicitudes", R.drawable.doc_lista, { abrir(VistaReservas.MIS_SOLICITUDES) }),
+        DestinoInicio("Quejas", "Quejas", R.drawable.doc_lista, { abrir(VistaReservas.QUEJAS_DOCENTE) }),
         DestinoInicio("Reservados", "Espacios reservados", R.drawable.doc_calendario, { abrir(VistaReservas.RESERVADOS) })
     )
     MarcoInicio(
@@ -139,8 +139,25 @@ private fun InicioDocente(
                 Text("Solicitar reserva", style = MaterialTheme.typography.titleMedium)
             }
         }
+        OutlinedCard(
+            onClick = { abrir(VistaReservas.CALENDARIO) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            colors = CardDefaults.outlinedCardColors(containerColor = coloresAcceso.secondaryContainer.copy(alpha = 0.35f))
+        ) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.background(coloresAcceso.surfaceVariant, RoundedCornerShape(8.dp)).padding(8.dp)) {
+                    IconoDocente(R.drawable.doc_calendario)
+                }
+                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    Text("Calendario", style = MaterialTheme.typography.titleMedium)
+                    Text("Ver horarios disponibles", style = MaterialTheme.typography.bodySmall)
+                }
+                Text("›", style = MaterialTheme.typography.headlineSmall)
+            }
+        }
         listOf(VistaReservas.MIS_SOLICITUDES to R.drawable.doc_lista,
-            VistaReservas.RESERVADOS to R.drawable.doc_calendario).forEach { (vista, icono) ->
+            VistaReservas.RESERVADOS to R.drawable.doc_calendario,
+            VistaReservas.QUEJAS_DOCENTE to R.drawable.doc_lista).forEach { (vista, icono) ->
             Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
                 OutlinedCard(
                     onClick = { abrir(vista) },

@@ -56,6 +56,13 @@ class InspectorReservasTest {
     }
 
     private class Servicio : ReservasApi {
+        override suspend fun quejas(token: String): List<com.example.aplicacion_escuela.data.DetalleQueja> = emptyList()
+        override suspend fun crearQueja(
+            token: String, id: Long, datos: com.example.aplicacion_escuela.data.TextoQueja
+        ): com.example.aplicacion_escuela.data.DetalleQueja = error("Creación inesperada")
+        override suspend fun responderQueja(
+            token: String, id: Long, datos: com.example.aplicacion_escuela.data.TextoQueja
+        ): com.example.aplicacion_escuela.data.DetalleQueja = error("Respuesta inesperada")
         val base = DetalleReserva(7, 1, "2026-12-28", "10:00", "11:00", "Lectura", "4D", "docente", 15, "PENDIENTE", null)
         var filas = listOf(base)
         val decisiones = mutableListOf<Pair<Long, DecisionReserva>>()

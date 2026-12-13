@@ -59,6 +59,13 @@ class VistasDocenteTest {
     }
 
     private class ServicioPrueba : ReservasApi {
+        override suspend fun quejas(token: String): List<com.example.aplicacion_escuela.data.DetalleQueja> = emptyList()
+        override suspend fun crearQueja(
+            token: String, id: Long, datos: com.example.aplicacion_escuela.data.TextoQueja
+        ): com.example.aplicacion_escuela.data.DetalleQueja = error("Creación inesperada")
+        override suspend fun responderQueja(
+            token: String, id: Long, datos: com.example.aplicacion_escuela.data.TextoQueja
+        ): com.example.aplicacion_escuela.data.DetalleQueja = error("Respuesta inesperada")
         var consultas = 0
         var envios = 0
         val aceptada = DetalleReserva(6, 1, "2026-12-25", "23:00", "23:55", "Lectura", "4D", "docente", 15, "ACEPTADA", null)

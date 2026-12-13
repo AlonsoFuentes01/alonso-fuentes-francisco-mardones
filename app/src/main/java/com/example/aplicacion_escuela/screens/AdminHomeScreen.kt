@@ -19,11 +19,13 @@ fun AdminHomeScreen(
     onLogout: () -> Unit,
     onAbrirVista: (VistaReservas) -> Unit,
     onGestionarPerfil: () -> Unit,
-    pendientesNuevas: Int = 0
+    pendientesNuevas: Int = 0,
+    quejasNuevas: Int = 0
 ) {
     val destinos = listOf(
         DestinoInicio("Pendientes", VistaReservas.PENDIENTES.titulo, R.drawable.doc_lista, { onAbrirVista(VistaReservas.PENDIENTES) }),
         DestinoInicio("Aceptadas", VistaReservas.ACEPTADAS.titulo, R.drawable.doc_calendario, { onAbrirVista(VistaReservas.ACEPTADAS) }, enBarra = false),
+        DestinoInicio("Quejas", "Quejas", R.drawable.doc_lista, { onAbrirVista(VistaReservas.QUEJAS_INSPECTOR) }, enBarra = false),
         DestinoInicio("Historial", VistaReservas.HISTORIAL.titulo, R.drawable.inspector_historial, { onAbrirVista(VistaReservas.HISTORIAL) })
     )
     MarcoInicio(
@@ -53,6 +55,7 @@ fun AdminHomeScreen(
                         }
                     }
                     if (principal) InsigniaNovedades(pendientesNuevas)
+                    if (destino.titulo == "Quejas") InsigniaNovedades(quejasNuevas)
                 }
             }
         }

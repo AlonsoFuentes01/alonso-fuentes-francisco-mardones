@@ -54,8 +54,9 @@ internal class NovedadesInicio(
     private val inspector: Boolean
 ) {
     private var actuales by mutableStateOf(emptyMap<VistaReservas, Set<Long>>())
+    private val vistaQuejas = if (inspector) VistaReservas.QUEJAS_INSPECTOR else VistaReservas.QUEJAS_DOCENTE
     private var vistas by mutableStateOf(
-        novedadesPorVista(emptyList(), inspector).keys.associateWith { vista ->
+        (novedadesPorVista(emptyList(), inspector).keys + vistaQuejas).associateWith { vista ->
             preferencias.getStringSet(clave(vista), emptySet()).orEmpty().mapNotNull { it.toLongOrNull() }.toSet()
         }
     )
@@ -64,7 +65,13 @@ internal class NovedadesInicio(
         get() = actuales.mapValues { (vista, ids) -> (ids - vistas[vista].orEmpty()).size }
 
     fun actualizar(reservas: List<DetalleReserva>) {
-        actuales = novedadesPorVista(reservas, inspector)
+        actuales = actuales + novedadesPorVista(reservas, inspector)
+    }
+
+    fun actualizarQuejas(quejas: List<com.example.aplicacion_escuela.data.DetalleQueja>) {
+        val ids = quejas.filter { if (inspector) it.respondida == null else it.respondida != null }
+            .mapTo(mutableSetOf()) { it.reservaId }
+        actuales = actuales + (vistaQuejas to ids)
     }
 
     fun marcarVista(vista: VistaReservas) {

@@ -77,7 +77,35 @@ interface SesionesReservaApi {
     suspend fun iniciar(@Body datos: CredencialesReserva): AccesoReserva
 }
 
+data class TextoQueja(val texto: String)
+
+data class DetalleQueja(
+    val reservaId: Long,
+    val espacioId: Long,
+    val fecha: String,
+    val solicitante: String,
+    val comentario: String,
+    val respuesta: String?,
+    val respondida: String?
+)
+
 interface ReservasApi {
+    @GET("api/reservas/quejas")
+    suspend fun quejas(@Header("Authorization") token: String): List<DetalleQueja>
+
+    @POST("api/reservas/{id}/queja")
+    suspend fun crearQueja(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body datos: TextoQueja
+    ): DetalleQueja
+
+    @POST("api/reservas/{id}/queja/respuesta")
+    suspend fun responderQueja(
+        @Header("Authorization") token: String,
+        @Path("id") id: Long,
+        @Body datos: TextoQueja
+    ): DetalleQueja
     @GET("api/reservas/espacios")
     suspend fun espacios(@Header("Authorization") token: String): List<EspacioReserva>
 

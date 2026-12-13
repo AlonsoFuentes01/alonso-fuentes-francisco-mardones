@@ -34,7 +34,10 @@ enum class VistaReservas(val ruta: String, val titulo: String, val inspector: Bo
     RESERVADOS("mis-reservas", "Espacios reservados", false, "ACEPTADA"),
     PENDIENTES("pendientes", "Solicitudes pendientes", true, "PENDIENTE"),
     ACEPTADAS("aceptadas", "Reservas aceptadas", true, "ACEPTADA"),
-    HISTORIAL("historial", "Historial de reservas", true)
+    HISTORIAL("historial", "Historial de reservas", true),
+    CALENDARIO("calendario", "Calendario", false),
+    QUEJAS_DOCENTE("quejas-docente", "Quejas", false),
+    QUEJAS_INSPECTOR("quejas-inspector", "Quejas", true)
 }
 
 @Composable
@@ -43,6 +46,7 @@ fun ReservasScreen(
     token: String?,
     vista: VistaReservas,
     cuenta: String,
+    seleccionCalendario: SeleccionCalendario? = null,
     onVolver: () -> Unit
 ) {
     val contexto = LocalContext.current
@@ -53,17 +57,17 @@ fun ReservasScreen(
     var estadoLocal by remember(cuenta) { mutableStateOf("BORRADOR") }
     var avisoBorrador by remember(cuenta) { mutableStateOf<String?>(null) }
     var guardandoBorrador by remember(cuenta) { mutableStateOf(false) }
-    LaunchedEffect(dao, cuenta) {
+    LaunchedEffect(dao, cuenta, seleccionCalendario) {
         if (dao != null) {
             borrador = try {
                 val local = dao.buscar(cuenta) ?: BorradorReserva(cuenta)
                 estadoLocal = local.estadoLocal
-                local
+                local.conSeleccionCalendario(seleccionCalendario)
             } catch (cancelacion: CancellationException) {
                 throw cancelacion
             } catch (_: Exception) {
                 avisoBorrador = "No se pudo recuperar el borrador local."
-                BorradorReserva(cuenta)
+                BorradorReserva(cuenta).conSeleccionCalendario(seleccionCalendario)
             }
         }
     }
