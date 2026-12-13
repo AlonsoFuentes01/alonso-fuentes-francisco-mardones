@@ -56,13 +56,19 @@ interface BorradorReservaDao {
     suspend fun eliminar(cuenta: String)
 }
 
-@Database(entities = [BorradorReserva::class, EspacioCache::class, CuentaLocal::class, RespaldoRegistro::class], version = 3, exportSchema = false)
+@Database(entities = [BorradorReserva::class, EspacioCache::class, CuentaLocal::class, RespaldoRegistro::class], version = 4, exportSchema = false)
 abstract class ReservasDatabase : RoomDatabase() {
     abstract fun borradores(): BorradorReservaDao
 
     abstract fun cuentas(): CuentasDao
 
     companion object {
+        private val migracionPerfil = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE cuentas_locales ADD COLUMN fotoBase64 TEXT")
+            }
+        }
+
         private val migracionCuentas = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE cuentas_locales (usuario TEXT NOT NULL PRIMARY KEY, nombre TEXT NOT NULL, " +
@@ -89,7 +95,7 @@ abstract class ReservasDatabase : RoomDatabase() {
                 contexto.applicationContext,
                 ReservasDatabase::class.java,
                 "mpaz_reservas_local.db"
-            ).addMigrations(migracion, migracionCuentas).build().also { instancia = it }
+            ).addMigrations(migracion, migracionCuentas, migracionPerfil).build().also { instancia = it }
         }
     }
 }

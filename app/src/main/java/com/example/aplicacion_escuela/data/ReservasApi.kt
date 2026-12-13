@@ -13,8 +13,12 @@ data class AccesoReserva(
     val token: String,
     val usuario: String,
     val rol: String,
-    val nombre: String? = null
+    val nombre: String? = null,
+    val fotoBase64: String? = null
 )
+
+data class CambioPerfilReserva(val nombre: String, val fotoBase64: String?)
+data class PerfilReserva(val nombre: String, val fotoBase64: String?)
 
 data class CambioClaveReserva(val actual: String, val nueva: String)
 data class CredencialesReserva(val usuario: String, val clave: String)
@@ -56,6 +60,12 @@ interface SesionesReservaApi {
         @Part documento: MultipartBody.Part,
         @Part("nombre") nombre: RequestBody? = null
     )
+
+    @PATCH("api/sesiones/actual/perfil")
+    suspend fun actualizarPerfil(
+        @Header("Authorization") token: String,
+        @Body datos: CambioPerfilReserva
+    ): PerfilReserva
 
     @POST("api/sesiones/actual/clave")
     suspend fun cambiarClave(

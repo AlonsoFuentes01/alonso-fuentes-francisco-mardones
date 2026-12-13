@@ -25,7 +25,7 @@ fun AppNavigation() {
 
     // Al perder la sesión en memoria también se descarta la pila de pantallas privadas.
     val activa = sesion
-    key(activa) {
+    key(activa?.identificador, activa?.token) {
         val nav = rememberNavController()
         NavHost(nav, startDestination = if (activa == null) "auth" else "welcome") {
             if (activa == null) {
@@ -70,6 +70,14 @@ fun AppNavigation() {
                     GestionarPerfilScreen(
                         onChangePassword = { actual, nueva ->
                             acceso.cambiarClave(activa, actual, nueva)
+                        },
+                        nombrePerfil = activa.nombreVisible,
+                        fotoPerfil = activa.fotoBase64,
+                        guardarPerfil = if (inspector || !activa.identificador.endsWith("@escuela.cl")) null else { nombre, foto ->
+                            val actualizado = acceso.actualizarPerfil(activa, nombre, foto)
+                            if (sesion?.token == activa.token && sesion?.identificador == activa.identificador) {
+                                sesion = actualizado
+                            }
                         },
                         onBack = { nav.popBackStack() }
                     )

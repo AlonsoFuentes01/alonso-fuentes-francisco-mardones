@@ -10,7 +10,8 @@ data class CuentaLocal(
     val rol: String,
     val sal: ByteArray,
     val verificador: ByteArray,
-    val pendiente: Boolean
+    val pendiente: Boolean,
+    val fotoBase64: String? = null
 )
 
 @Entity(tableName = "respaldos_registro")
@@ -61,6 +62,9 @@ interface CuentasDao {
         } while (parte.size == 262144)
         return RespaldoRegistro(usuario, nombreArchivo(usuario), salida.toByteArray())
     }
+
+    @Query("UPDATE cuentas_locales SET nombre = :nombre, fotoBase64 = :foto WHERE usuario = :usuario")
+    suspend fun guardarPerfil(usuario: String, nombre: String, foto: String?)
 
     @Query("DELETE FROM cuentas_locales WHERE usuario = :usuario AND verificador = :verificador")
     suspend fun eliminarCoincidencia(usuario: String, verificador: ByteArray): Int

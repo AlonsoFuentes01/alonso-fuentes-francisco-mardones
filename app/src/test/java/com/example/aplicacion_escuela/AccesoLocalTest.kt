@@ -70,6 +70,23 @@ class AccesoLocalTest {
         assertTrue(runCatching { acceso.iniciar(datos) }.exceptionOrNull() is ErrorAcceso)
     }
 
+    @Test
+    fun actualizarPerfil_guardarNombreYFotoConservaLaIdentidadEnRoom() = runBlocking {
+        api.disponible = true
+        api.existe = true
+        val inicial = acceso.iniciar(datos)
+
+        val actualizado = acceso.actualizarPerfil(inicial, "Ana Pérez", "foto")
+        assertEquals(datos.usuario, actualizado.usuario)
+        assertEquals("Ana Pérez", actualizado.nombreVisible)
+        assertEquals("foto", actualizado.fotoBase64)
+
+        api.disponible = false
+        val local = acceso.iniciar(datos)
+        assertEquals("Ana Pérez", local.nombreVisible)
+        assertEquals("foto", local.fotoBase64)
+    }
+
     private class ServicioPrueba : SesionesReservaApi {
         var disponible = false
         var existe = false
@@ -94,6 +111,11 @@ class AccesoLocalTest {
             return AccesoReserva("token", datos.usuario, "DOCENTE", nombreVisible)
         }
 
+        override suspend fun actualizarPerfil(token: String, datos: CambioPerfilReserva): PerfilReserva {
+            assertEquals("Bearer token", token)
+            nombreVisible = datos.nombre
+            return PerfilReserva(datos.nombre, datos.fotoBase64)
+        }
         override suspend fun cambiarClave(token: String, datos: CambioClaveReserva) = Unit
     }
 
@@ -130,6 +152,9 @@ class AccesoLocalTest {
             return contenido.copyOfRange(inicio - 1, minOf(inicio - 1 + 262144, contenido.size))
         }
 
+        override suspend fun guardarPerfil(usuario: String, nombre: String, foto: String?) {
+            cuenta = cuenta?.takeIf { it.usuario == usuario }?.copy(nombre = nombre, fotoBase64 = foto)
+        }
         override suspend fun eliminarCoincidencia(usuario: String, verificador: ByteArray): Int {
             if (cuenta?.verificador?.contentEquals(verificador) != true) return 0
             cuenta = null

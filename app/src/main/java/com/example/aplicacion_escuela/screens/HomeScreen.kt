@@ -70,6 +70,7 @@ fun HomeScreen(sesion: SesionApp, servicio: EstadoUsuariosApi, onContinue: () ->
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        if (!inspector) AvatarDocente(sesion.nombreVisible, sesion.fotoBase64)
                         Text(
                             text = "¡Bienvenido, ${sesion.nombreVisible}!",
                             style = MaterialTheme.typography.headlineLarge,

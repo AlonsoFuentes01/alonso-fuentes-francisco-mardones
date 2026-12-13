@@ -20,7 +20,8 @@ data class SesionApp(
     val token: String?,
     val pendiente: Boolean = false,
     val identificador: String = usuario,
-    val nombreVisible: String = usuario.substringBefore('@')
+    val nombreVisible: String = usuario.substringBefore('@'),
+    val fotoBase64: String? = null
 )
 
 class ErrorAcceso(val aviso: String) : Exception(aviso)
@@ -43,10 +44,11 @@ class AccesoLocal(private val api: SesionesReservaApi, private val dao: CuentasD
         nombre: String,
         rol: String,
         clave: String,
-        pendiente: Boolean
+        pendiente: Boolean,
+        fotoBase64: String? = null
     ) = withContext(Dispatchers.Default) {
         val sal = ByteArray(16).also { SecureRandom().nextBytes(it) }
-        CuentaLocal(usuario.lowercase(Locale.ROOT), nombre, rol, sal, derivar(clave, sal), pendiente)
+        CuentaLocal(usuario.lowercase(Locale.ROOT), nombre, rol, sal, derivar(clave, sal), pendiente, fotoBase64)
     }
 
     private suspend fun coincide(cuenta: CuentaLocal?, clave: String) =
@@ -163,14 +165,15 @@ class AccesoLocal(private val api: SesionesReservaApi, private val dao: CuentasD
             ?: local?.nombre?.takeIf { it.isNotBlank() && it != id }
             ?: remoto.usuario.substringBefore('@')
 
-        dao.confirmar(cuenta(id, nombre, remoto.rol, datos.clave, false))
+        dao.confirmar(cuenta(id, nombre, remoto.rol, datos.clave, false, remoto.fotoBase64))
 
         return SesionApp(
             usuario = remoto.usuario,
             rol = remoto.rol,
             token = remoto.token,
             identificador = id,
-            nombreVisible = nombre
+            nombreVisible = nombre,
+            fotoBase64 = remoto.fotoBase64
         )
     }
 
@@ -191,13 +194,21 @@ class AccesoLocal(private val api: SesionesReservaApi, private val dao: CuentasD
             token = null,
             pendiente = local.pendiente,
             identificador = local.usuario,
-            nombreVisible = nombre
+            nombreVisible = nombre,
+            fotoBase64 = local.fotoBase64
         )
+    }
+
+    suspend fun actualizarPerfil(sesion: SesionApp, nombre: String, fotoBase64: String?): SesionApp {
+        val token = sesion.token ?: throw ErrorAcceso("Conéctate e inicia sesión para guardar el perfil.")
+        val perfil = api.actualizarPerfil("Bearer " + token, CambioPerfilReserva(nombre.trim(), fotoBase64))
+        dao.guardarPerfil(sesion.identificador, perfil.nombre, perfil.fotoBase64)
+        return sesion.copy(nombreVisible = perfil.nombre, fotoBase64 = perfil.fotoBase64)
     }
 
     suspend fun cambiarClave(sesion: SesionApp, actual: String, nueva: String) {
         val token = sesion.token ?: throw ErrorAcceso("Inicia sesión con Render para cambiar la contraseña.")
         api.cambiarClave("Bearer " + token, CambioClaveReserva(actual, nueva))
-        dao.confirmar(cuenta(sesion.identificador, sesion.nombreVisible, sesion.rol, nueva, false))
+        dao.confirmar(cuenta(sesion.identificador, sesion.nombreVisible, sesion.rol, nueva, false, sesion.fotoBase64))
     }
 }
