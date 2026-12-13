@@ -11,7 +11,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -25,7 +27,11 @@ internal data class DestinoInicio(val etiqueta: String, val titulo: String, val 
 
 @Composable
 internal fun MarcoInicio(nombre: String, tipoCuenta: String, destinos: List<DestinoInicio>,
-    salir: () -> Unit, perfil: () -> Unit, contenido: @Composable ColumnScope.() -> Unit) {
+    salir: () -> Unit,
+    perfil: () -> Unit,
+    margenContenido: PaddingValues = PaddingValues(20.dp),
+    contenido: @Composable ColumnScope.() -> Unit
+) {
     val menu = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val cerrarMenu = { scope.launch { menu.close() }; Unit }
@@ -80,12 +86,43 @@ internal fun MarcoInicio(nombre: String, tipoCuenta: String, destinos: List<Dest
                         }
                     }
                 }) { padding ->
-                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp),
+                Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(margenContenido),
                     verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     contenido()
                 }
             }
         }
         BackHandler(menu.isOpen) { cerrarMenu() }
+    }
+}
+
+
+@Composable
+internal fun FachadaInicio(contenido: @Composable ColumnScope.() -> Unit) {
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().height(264.dp)) {
+            Image(
+                painter = painterResource(R.drawable.fachada_marcela_paz),
+                contentDescription = null,
+                modifier = Modifier.matchParentSize(),
+                contentScale = ContentScale.Crop,
+                alignment = Alignment.Center
+            )
+            Box(
+                Modifier.matchParentSize().background(
+                    Brush.verticalGradient(
+                        0f to Color.Transparent,
+                        0.28f to Color(0xFFF0FAF8).copy(alpha = 0.10f),
+                        0.45f to Color(0xFFF0FAF8).copy(alpha = 0.88f),
+                        1f to Color.White
+                    )
+                )
+            )
+        }
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 108.dp, end = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            content = contenido
+        )
     }
 }

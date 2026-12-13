@@ -93,25 +93,52 @@ private fun InicioDocente(
         DestinoInicio("Solicitudes", "Mis solicitudes", R.drawable.doc_lista, { abrir(VistaReservas.MIS_SOLICITUDES) }),
         DestinoInicio("Reservados", "Espacios reservados", R.drawable.doc_calendario, { abrir(VistaReservas.RESERVADOS) })
     )
-    MarcoInicio(nombre, "Cuenta docente", destinos, salir, perfil) {
-        Text("Próxima reserva", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Column(Modifier.fillMaxWidth().background(coloresAcceso.secondaryContainer, RoundedCornerShape(18.dp))
-            .padding(horizontal = 18.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (resumen.cargando) CircularProgressIndicator(Modifier.size(32.dp))
-            else Icon(painterResource(R.drawable.doc_calendario), null, Modifier.size(46.dp), tint = coloresAcceso.primary)
-            Text(resumen.titulo, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
-            resumen.detalle?.let { Text(it, textAlign = TextAlign.Center) }
-        }
-        Button(onClick = { abrir(VistaReservas.SOLICITAR) },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp)) {
-            Text("+", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.width(10.dp))
-            Text("Solicitar reserva", style = MaterialTheme.typography.titleMedium)
+    MarcoInicio(
+        nombre, "Cuenta docente", destinos, salir, perfil,
+        margenContenido = PaddingValues(bottom = 20.dp)
+    ) {
+        FachadaInicio {
+            Text(
+                "Próxima reserva",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = coloresAcceso.onSurface
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .background(coloresAcceso.secondaryContainer.copy(alpha = 0.90f), RoundedCornerShape(18.dp))
+                    .padding(horizontal = 18.dp, vertical = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (resumen.cargando) {
+                    CircularProgressIndicator(Modifier.size(32.dp))
+                } else {
+                    Icon(
+                        painterResource(R.drawable.doc_calendario), null,
+                        Modifier.size(46.dp), tint = coloresAcceso.primary
+                    )
+                }
+                Text(resumen.titulo, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                resumen.detalle?.let { Text(it, textAlign = TextAlign.Center) }
+            }
+            Button(
+                onClick = { abrir(VistaReservas.SOLICITAR) },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text("+", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.width(10.dp))
+                Text("Solicitar reserva", style = MaterialTheme.typography.titleMedium)
+            }
         }
         listOf(VistaReservas.MIS_SOLICITUDES to R.drawable.doc_lista,
             VistaReservas.RESERVADOS to R.drawable.doc_calendario).forEach { (vista, icono) ->
-            OutlinedCard(onClick = { abrir(vista) }, colors = CardDefaults.outlinedCardColors(containerColor = Color.White)) {
+            OutlinedCard(
+                onClick = { abrir(vista) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                colors = CardDefaults.outlinedCardColors(containerColor = Color.White)
+            ) {
                 Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.background(coloresAcceso.surfaceVariant, RoundedCornerShape(8.dp)).padding(8.dp)) {
                         IconoDocente(icono)
